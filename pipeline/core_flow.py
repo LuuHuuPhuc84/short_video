@@ -200,11 +200,17 @@ def generate_single_image(
 
     with sync_playwright() as p:
         try:
-            browser = p.chromium.connect_over_cdp(cdp_url, timeout=10000)
-        except Exception as e:
-            print(f"[-] Lỗi kết nối tới trình duyệt Chrome CDP ({cdp_url}): {e}")
-            print("💡 Hãy chạy 'python pipeline/cli.py flow launch' để mở trình duyệt.")
-            return False
+            browser = p.chromium.connect_over_cdp(cdp_url, timeout=3000)
+        except Exception:
+            print("[*] Trình duyệt chưa mở trên cổng 9222, đang tự động kích hoạt Edge với Profile đã đăng nhập...")
+            launch_flow_browser()
+            time.sleep(4)
+            try:
+                browser = p.chromium.connect_over_cdp(cdp_url, timeout=10000)
+            except Exception as e:
+                print(f"[-] Lỗi kết nối tới trình duyệt Chrome CDP ({cdp_url}): {e}")
+                print("💡 Hãy chạy 'python pipeline/cli.py flow launch' để mở trình duyệt thủ công.")
+                return False
 
         # Tìm tab Flow
         target_page = None
@@ -220,8 +226,15 @@ def generate_single_image(
                     break
 
         if not target_page:
-            print("[-] Không tìm thấy tab Google Flow. Vui lòng mở https://flow.google trên Chrome debug.")
-            return False
+            print("[*] Chưa có tab Google Flow, đang tự động mở https://flow.google...")
+            try:
+                if browser.contexts and len(browser.contexts) > 0:
+                    target_page = browser.contexts[0].new_page()
+                    target_page.goto("https://flow.google", timeout=30000)
+                    time.sleep(4)
+            except Exception as e:
+                print(f"[-] Không thể tự động mở tab Flow: {e}")
+                return False
 
         # Nếu đang ở trang chủ/dashboard thì tự động mở dự án gần nhất hoặc tạo dự án mới
         if "/project/" not in (target_page.url or ""):
