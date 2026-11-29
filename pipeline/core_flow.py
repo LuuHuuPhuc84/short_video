@@ -150,6 +150,7 @@ def launch_flow_browser(port: int = 9222, profile_dir: Optional[Path] = None):
 def format_prompt(prompt_text: str, project_or_ratio: str = "short") -> str:
     """
     Chuẩn hóa prompt để Flow hiểu chính xác tỷ lệ và chỉ sinh 1 ảnh (1x mode).
+    Đồng thời ép quy chuẩn phong cách Á Đông / Việt Nam cho kênh Nửa Chén Trà.
     """
     cfg = get_aspect_config(project_or_ratio)
     prefix = cfg["prefix"]
@@ -161,6 +162,13 @@ def format_prompt(prompt_text: str, project_or_ratio: str = "short") -> str:
               "Vertical 9:16 aspect ratio.", "Horizontal 16:9 aspect ratio."]:
         if cleaned.startswith(k):
             cleaned = cleaned[len(k):].strip()
+            
+    # Ép chuẩn phong cách Á Đông (East Asian / Vietnamese aesthetic)
+    asian_keywords = ["east asian", "asian", "vietnamese", "á đông", "việt nam"]
+    has_asian = any(kw in cleaned.lower() for kw in asian_keywords)
+    if not has_asian:
+        # Tự động chèn định danh Á Đông vào đầu prompt
+        cleaned = f"East Asian aesthetic, Vietnamese atmosphere, {cleaned}"
             
     return prefix + cleaned
 
@@ -212,6 +220,19 @@ def generate_single_image(
         if not target_page:
             print("[-] Không tìm thấy tab Google Flow. Vui lòng mở https://flow.google trên Chrome debug.")
             return False
+
+        # Nếu đang ở trang chủ/dashboard thì tự động mở dự án gần nhất hoặc tạo dự án mới
+        if "/project/" not in (target_page.url or ""):
+            print("[*] Tab Flow đang ở Dashboard, đang tự động vào dự án gần nhất...")
+            first_proj = target_page.query_selector("a[href*='/project/']")
+            if first_proj:
+                first_proj.click()
+                time.sleep(3)
+            else:
+                new_btn = target_page.query_selector("button:has-text('Dự án mới'), button:has-text('New project')")
+                if new_btn:
+                    new_btn.click()
+                    time.sleep(3)
 
         # Đếm số lượng ảnh Flow hiện tại
         def count_flow_images():
