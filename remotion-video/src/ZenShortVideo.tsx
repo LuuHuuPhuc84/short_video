@@ -388,12 +388,15 @@ const SceneBackground: React.FC<{
     imageSrc.toLowerCase().endsWith(".webm");
 
   const isEven = index % 2 === 0;
+  // Tự động Macro Crop (1.08x - 1.20x) cho video B-roll tự quay để giấu góc rộng và tập trung chi tiết điện ảnh
+  const baseScale = isVideo ? 1.08 : 1.0;
+  const targetScale = isVideo ? 1.20 : 1.12;
   const scale = isEven
-    ? interpolate(frame, [0, durationInFrames], [1.0, 1.12], {
+    ? interpolate(frame, [0, durationInFrames], [baseScale, targetScale], {
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
       })
-    : interpolate(frame, [0, durationInFrames], [1.12, 1.0], {
+    : interpolate(frame, [0, durationInFrames], [targetScale, baseScale], {
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
       });

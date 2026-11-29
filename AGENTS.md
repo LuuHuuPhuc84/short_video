@@ -16,12 +16,17 @@
   - Toàn bộ Render MP4 (Studio Quality CRF 16, 320k audio) và Upload YouTube Shorts (kèm thumbnail, lịch Scheduled, tick `containsSyntheticMedia: True`) BẮT BUỘC 100% do GitHub Actions Cloud Worker thực hiện (`python pipeline/cli.py {render|cloud}`).
   - Tuyệt đối KHÔNG render local (trừ khi có cờ `--local` tường minh) và KHÔNG upload YouTube/Drive từ máy local.
   - Máy local chỉ đóng gói nguyên liệu vào `output/{video_id}/input/` để commit lên nhánh tạm `render-{video_id}`. Cloud Worker render xong sẽ đồng bộ trọn gói 1 lần duy nhất lên Google Drive (`1FUTzv6wXSe6o-0q_7Fuy-al7b9CsZ2qx`), upload YouTube Shorts và dọn sạch nhánh tạm (Zero-Trace).
+- **100% CẮT VIDEO B-ROLL TẠI LOCAL TRƯỚC KHI ĐẨY LÊN GITHUB:**
+  - Toàn bộ việc cắt tỉa (trim/cut) B-roll theo đúng thời lượng từng phân cảnh (`start`, `duration`), căn chuẩn tỷ lệ dọc 9:16 (1080x1920) BẮT BUỘC thực hiện 100% tại máy Local trước khi đóng gói.
+  - Tuyệt đối KHÔNG đẩy các file video gốc dài/nặng lên GitHub. Thư mục `output/{video_id}/input/` chỉ chứa các file B-roll đã cắt gọn chính xác (`{video_id}_scene{N}.mp4`) để giảm tối đa dung lượng Git payload (chống đứt gãy kết nối `RPC failed / curl 55/56`) và đảm bảo Cloud Runner không bị quá tải.
 - **TIÊU ĐỀ SHORTS — STRICT NO #SHORTS IN TITLE:**
   - Tiêu đề trang nhã, giàu chất thơ, <55 ký tự. Tuyệt đối KHÔNG bao giờ gắn `#shorts` vào Tiêu đề (chỉ để ở Description và Tags).
   - Độc lập 100% (Standalone Shorts), không để chữ "Chương X", "Tập X". Badge sách & tác giả đặt nhỏ tinh tế ở góc trên video.
-- **QUY CHUẨN HÌNH ẢNH AI — 100% THUẦN Á ĐÔNG / VIỆT NAM (STRICT EAST ASIAN AESTHETIC):**
+- **QUY CHUẨN HÌNH ẢNH AI — 100% THUẦN Á ĐÔNG & DỰ PHÒNG GOOGLE FLOW:**
   - Mọi hình ảnh AI tạo ra có yếu tố con người, trang phục, dáng vẻ, gương mặt, không gian sống, nhà cửa, nội thất, góc phố, dụng cụ trà đạo, thiên nhiên... BẮT BUỘC mang phong cách Á Đông / văn hóa Việt Nam (`East Asian aesthetic, Vietnamese atmosphere`).
   - CẤM TUYỆT ĐỐI nhân vật tóc vàng/mắt xanh, nhân vật phương Tây hoặc kiến trúc, nội thất phong cách Tây Âu xa lạ với khán giả Việt Nam.
+  - **TUYỆT ĐỐI KHÔNG MẶC ĐỊNH CẢNH 5 LÀ CHÉN TRÀ:** Cảnh 5 là điểm chạm cảm xúc (Visual Resolution) của câu chuyện. BẮT BUỘC tạo hình ảnh bám sát 100% nội dung kịch bản (ví dụ: dọn gọn tủ đồ, tắt đèn bàn ngắm thành phố, bố mẹ mỉm cười xem tin nhắn, mâm cơm gia đình...). Tuyệt đối CẤM dập khuôn cảnh nào cuối cùng cũng là chén trà/rót trà gây nhàm chán công nghiệp (chỉ vẽ trà khi kịch bản trực tiếp nói về việc uống trà/tĩnh tâm).
+  - **Dự phòng Google Flow:** Khi công cụ sinh ảnh tự động gặp lỗi hoặc chạm hạn ngạch (Quota 429), **BẮT BUỘC CHUYỂN SANG DÙNG GOOGLE FLOW** (`python pipeline/cli.py flow launch` mở Chrome để người dùng đăng nhập, sau đó chạy `python pipeline/cli.py flow single/batch` để sinh ảnh tự động 1x mode).
 - **ĐỘ DÀI & QUY CHUẨN RETENTION CỦA KÊNH:**
   - Giới hạn kịch bản **<60 giây** là **lựa chọn chiến lược giữ chân (Retention) và nhịp điệu của kênh**, không phải giới hạn kỹ thuật của YouTube (nền tảng cho phép tới 3 phút). Kịch bản phải gãy gọn, dứt khoát, kết bài tạo vòng lặp mượt mà.
 - **TICK NỘI DUNG AI BẮT BUỘC (`containsSyntheticMedia: True`):**
@@ -32,8 +37,8 @@
   - Tuyệt đối cấm nhạc mạng dính Content ID. Chỉ dùng nhạc từ kho 36 bản tại `assets_hub/music/` (`music_registry.json`).
   - Tuyệt đối cấm dùng 1 bài cho toàn kênh. Bắt buộc gọi `music_selector.select_music_for_content(title, script_text)` để gán nhạc tương thích cảm xúc.
   - Các bài nhạc của Kevin MacLeod thuộc giấy phép **CC BY 4.0**: Bắt buộc tự động chèn `attribution_text` từ `music_registry.json` vào YouTube Description để chống Content ID claim sai lệch.
-- **GIỚI HẠN QUOTA YOUTUBE API (10.000 UNITS/NGÀY):**
-  - Mỗi lượt upload Shorts tốn ~1.600 units. Giới hạn tối đa **06 video upload/ngày**. Khi sản xuất số lượng lớn, bắt buộc xếp hàng (queue) phân bổ sang ngày hôm sau.
+- **HẠN NGẠCH YOUTUBE API (ĐÃ XÁC NHẬN MỞ RỘNG):**
+  - YouTube API đã được xác nhận (Verified/Quota Extended) nên tài khoản cho phép upload nhiều video hơn hạn ngạch mặc định (không còn bị giới hạn cứng 06 video/ngày). Vẫn duy trì cơ chế hẹn giờ phát sóng (Scheduled) đều đặn theo khung giờ vàng kênh.
 - **BẢO MẬT GITHUB SECRETS & VÒNG ĐỜI OAUTH TOKEN:**
   - Cấm tuyệt đối commit hoặc in ra màn hình các file `.env`, file token OAuth (`token.json`, `gdrive_token.json`). Mọi secret dùng trên Cloud phải qua GitHub Secrets.
   - Google Cloud OAuth App phải duy trì ở chế độ `In Production` để refresh token không bị hết hạn sau 7 ngày (tránh sập Cloud Worker giữa chừng).
@@ -58,6 +63,9 @@
 | *"Kịch bản thêm chút drama / giật gân cho cuốn"* | **SAI TÔN CHỈ KÊNH.** Slogan là *"Nhìn sâu để sống nhẹ"*. Không drama, không giật tít rẻ tiền, không bịa đặt trích dẫn. |
 | *"YouTube cho Shorts tới 3 phút nên làm 70s-80s cũng được"* | **SAI CHIẾN LƯỢC KÊNH.** Kênh quy định nghiêm ngặt <60s để tối ưu vòng lặp và retention. Phải tinh gọn kịch bản dưới 60 giây. |
 | *"Ảnh AI có nét Tây phương một chút cho hiện đại"* | **SAI ĐỊNH VỊ KÊNH.** 100% hình ảnh có người/bối cảnh phải thuần Á Đông / Việt Nam (`East Asian aesthetic, Vietnamese atmosphere`). Cấm nhân vật Tây Âu. |
+| *"Cảnh cuối lúc nào cũng cho chén trà/rót trà cho đồng bộ thương hiệu"* | **CẤM DẬP KHUÔN.** Sẽ gây nhàm chán công nghiệp. Cảnh 5 phải là điểm chạm cảm xúc bám sát nội dung từng tập (tủ đồ ngăn nắp, bố mẹ mỉm cười, mâm cơm...). Chỉ vẽ trà khi kịch bản trực tiếp nói về thưởng trà. |
+| *"Sinh ảnh API gặp lỗi/quota thì dừng luôn hoặc đổi phong cách"* | **SAI NGUYÊN TẮC DỰ PHÒNG.** Bắt buộc kích hoạt Google Flow (`python pipeline/cli.py flow launch` để mở trình duyệt cho người dùng đăng nhập), sau đó tự động sinh ảnh 1x mode. |
+| *"Đẩy video B-roll gốc dài lên Cloud để Cloud Runner tự cắt"* | **CẤM TUYỆT ĐỐI.** Làm phình Git payload gây lỗi mạng đứt gãy. Bắt buộc cắt B-roll chuẩn thời lượng từng cảnh tại local trước khi đóng gói và commit. |
 | *"Lấy nhạc tập trước dùng lại hoặc lấy nhạc trend mạng"* | **CẤM TỰ Ý.** Nhạc mạng dính Content ID là chết kênh. Bắt buộc gọi `music_selector` chọn từ kho 36 bản sạch và chèn credit CC BY 4.0. |
 | *"Thiếu ảnh/video thì lấy B-roll tập cũ đắp vào chữa cháy"* | **CẤM TỰ Ý CHỮA CHÁY.** Kênh yêu cầu B-roll độc bản có cooldown. Nếu thiếu/lỗi API, **BẮT BUỘC DỪNG LẠI BÁO CÁO**. |
 | *"Máy local đang rảnh, render luôn cho nhanh"* | **SAI NGUYÊN TẮC.** 100% render và upload phải do GitHub Actions Cloud Worker xử lý để đảm bảo Studio Quality (CRF 16) và giải phóng máy. |
@@ -83,9 +91,10 @@
 
 ### Bước 2 — Đóng gói nguyên liệu & Duyệt thị giác
 1. **Giọng đọc & Karaoke:** Thu âm VieNeu-TTS v3 Turbo (`giongnu2` mặc định) và chạy Whisper Karaoke Text Lock (Chi tiết xem `docs/guidelines/audio_spec.md`). Tái sử dụng nếu đã tồn tại file hợp lệ.
-2. **Sinh ảnh AI Google Flow 1x mode:** Chạy qua `pipeline/core_flow.py` (tỷ lệ 9:16 Shorts). Nếu API lỗi quá 2 lần, dừng lại báo cáo người dùng.
-3. **Tạo Thumbnail nghệ thuật:** Chạy `python pipeline/cli.py thumb make {video_id}` trích xuất Cảnh 1 (`_scene1.jpg`) làm phông nền nghệ thuật và tạo Cover Frame 1s đầu.
-4. Đóng gói toàn bộ vào `output/{video_id}/input/` để người dùng kiểm tra trước khi render.
+2. **Cắt video B-roll tại Local:** Toàn bộ B-roll được cắt gọt chính xác thời lượng từng cảnh và format 9:16 tại máy local, lưu vào `output/{video_id}/input/` trước khi đóng gói.
+3. **Sinh ảnh AI & Cơ chế dự phòng Google Flow:** Tạo ảnh thuần Á Đông 9:16. Nếu API sinh ảnh lỗi hoặc chạm hạn ngạch (Quota 429), chuyển sang kích hoạt Google Flow: chạy `python pipeline/cli.py flow launch` để mở Chrome độc lập cho người dùng đăng nhập tài khoản Google Flow, sau đó chạy `python pipeline/cli.py flow single/batch` sinh tự động 1x mode.
+4. **Tạo Thumbnail nghệ thuật:** Chạy `python pipeline/cli.py thumb make {video_id}` trích xuất Cảnh 1 (`_scene1.jpg`) làm phông nền nghệ thuật và tạo Cover Frame 1s đầu.
+5. Đóng gói toàn bộ vào `output/{video_id}/input/` để người dùng kiểm tra trước khi render.
 
 ### Bước 3 — Cổng kiểm tra tiền Render (Doctor Gate & Archive)
 1. **Chuẩn hóa tiền Render:** Chạy `python pipeline/archive_render.py` để đổi tên file cũ, chống trùng lặp đuôi `(1)`.
