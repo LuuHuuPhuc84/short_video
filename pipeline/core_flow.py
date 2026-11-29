@@ -38,7 +38,7 @@ OUTPUT_DIR = BASE_DIR / "output"
 REMOTION_PUBLIC = BASE_DIR / "remotion-video" / "public"
 
 CDP_DEFAULT_URL = "http://127.0.0.1:9222"
-DEFAULT_PROFILE_DIR = Path.home() / "ChromeFlowProfile"
+DEFAULT_PROFILE_DIR = Path.home() / "EdgeFlowProfile"
 
 # Cấu hình chuẩn tỷ lệ khung hình
 ASPECT_RATIOS = {
@@ -117,10 +117,11 @@ def launch_flow_browser(port: int = 9222, profile_dir: Optional[Path] = None):
     profile_dir.mkdir(parents=True, exist_ok=True)
 
     chrome_candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     ]
     chrome_exe = None
     for cand in chrome_candidates:
@@ -135,6 +136,7 @@ def launch_flow_browser(port: int = 9222, profile_dir: Optional[Path] = None):
     cmd = [
         chrome_exe,
         f"--remote-debugging-port={port}",
+        "--remote-allow-origins=*",
         f"--user-data-dir={str(profile_dir)}",
         "--no-first-run",
         "--no-default-browser-check",
@@ -263,44 +265,37 @@ def generate_single_image(
             print("[-] Không tìm thấy ô nhập prompt trên Flow!")
             return False
 
-        try:
-            box.click(force=True)
-        except Exception:
-            pass
-
-        time.sleep(0.3)
-        target_page.keyboard.press("Control+A")
-        target_page.keyboard.press("Backspace")
-        time.sleep(0.2)
-        target_page.keyboard.insert_text(final_prompt)
+        # Bơm prompt tin cậy qua execCommand vào TipTap ProseMirror
+        target_page.evaluate("""(text) => {
+            const box = document.querySelector('.tiptap.ProseMirror') || document.querySelector('[role="textbox"]') || document.querySelector('textarea');
+            if (box) {
+                box.focus();
+                document.execCommand('selectAll', false, null);
+                document.execCommand('delete', false, null);
+                document.execCommand('insertText', false, text);
+            }
+        }""", final_prompt)
         time.sleep(0.5)
 
-        # Tìm nút bấm 'Bắt đầu tạo' / 'Create' (Ưu tiên chính xác để không click nhầm 'Tạo bộ sưu tập')
-        btn = (
-            target_page.query_selector('button[aria-label="Bắt đầu tạo"]') or
-            target_page.query_selector('button[aria-label="Start generating"]') or
-            target_page.query_selector('button[aria-label="Generate"]') or
-            target_page.query_selector('button:has-text("arrow_forward")')
-        )
-
-        if not btn:
-            candidates = target_page.query_selector_all("button")
-            for b in candidates:
-                aria = (b.get_attribute("aria-label") or "").strip().lower()
-                txt = (b.inner_text() or "").strip().lower()
-                if "bắt đầu tạo" in aria or "start generating" in aria:
-                    btn = b
-                    break
-                if "arrow_forward" in txt and not b.is_disabled():
-                    btn = b
-                    break
-
-        if not btn:
-            print("[-] Không tìm thấy nút 'Bắt đầu tạo', thử nhấn Ctrl+Enter...")
-            target_page.keyboard.press("Control+Enter")
+        # Click nút 'Start generation'
+        start_btn = target_page.query_selector('button[aria-label="Start generation"], button.generate-icon-button, button[aria-label="Bắt đầu tạo"]')
+        if start_btn and not start_btn.is_disabled():
+            start_btn.click()
+            print("[+] Đã click nút 'Start generation' qua Playwright.")
         else:
-            btn.click(force=True)
-            print("[+] Đã click nút 'Bắt đầu tạo'.")
+            clicked = target_page.evaluate("""() => {
+                const btn = document.querySelector('button[aria-label="Start generation"], button.generate-icon-button, button[aria-label="Bắt đầu tạo"]');
+                if (btn && !btn.disabled) {
+                    btn.click();
+                    return true;
+                }
+                return false;
+            }""")
+            if clicked:
+                print("[+] Đã click nút 'Start generation' qua JS.")
+            else:
+                print("[-] Không click được nút qua JS, thử nhấn Control+Enter...")
+                target_page.keyboard.press("Control+Enter")
 
         print("[*] Đang chờ Google Flow tạo ảnh mới...")
         start_time = time.time()
@@ -338,11 +333,8 @@ def generate_single_image(
         img_src = newest_img.get_attribute("src")
 
         # Chuẩn hóa về độ phân giải gốc cao nhất (=s0)
-        if "=s" in img_src:
-            img_src = img_src.split("=s")[0] + "=s0"
-        elif "=" in img_src:
-            base_url = img_src.split("=")[0]
-            img_src = base_url + "=s0"
+        base_url = img_src.split("=")[0]
+        img_src = base_url + "=s0"
 
         # Tải ảnh về qua base64 fetch trong ngữ cảnh page
         js_download = f"""
