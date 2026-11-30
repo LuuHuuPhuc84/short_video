@@ -420,31 +420,29 @@ const SceneBackground: React.FC<{
         })
       : 1;
 
-  // Tính toán tốc độ phát slow-motion (0.65x - 1.0x) để video kéo dài vừa khít câu thoại
-  const origFrames = videoDurationInFrames || (index === 0 ? 150 : 240);
-  const playbackRate = Math.min(
-    1.0,
-    Math.max(0.65, origFrames / durationInFrames)
-  );
-  const loopDuration = Math.max(30, Math.round(origFrames / playbackRate));
+  // Xử lý video B-roll mượt mà, triệt tiêu hoàn toàn lỗi giật lặp lại (No Loop jump cut)
+  const origFrames = videoDurationInFrames || durationInFrames;
+  // Tinh chỉnh tốc độ phát: nếu clip ngắn hơn cảnh, phát slow-motion (0.4x - 1.0x) để phủ kín phân cảnh
+  const playbackRate =
+    origFrames < durationInFrames
+      ? Math.max(0.4, origFrames / durationInFrames)
+      : 1.0;
 
   return (
     <AbsoluteFill style={{ overflow: "hidden", opacity: fadeIn }}>
       {isVideo ? (
-        <Loop durationInFrames={loopDuration}>
-          <OffthreadVideo
-            src={imageSrc}
-            muted
-            playbackRate={playbackRate}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transform: `scale(${scale}) translateY(${translateY}px)`,
-              filter: filter || "none",
-            }}
-          />
-        </Loop>
+        <OffthreadVideo
+          src={imageSrc}
+          muted
+          playbackRate={playbackRate}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transform: `scale(${scale}) translateY(${translateY}px)`,
+            filter: filter || "none",
+          }}
+        />
       ) : (
         <Img
           src={imageSrc}
@@ -493,7 +491,7 @@ const CinematicGradientOverlay: React.FC<{
   );
 };
 
-// Component hiển thị phụ đề với hiệu ứng nhảy nảy chữ từng từ (Word Bounce / Karaoke Pop) theo giọng đọc
+// Component hiển thị phụ đề cuốn chiếu 1 dòng (Giải pháp 1) với hiệu ứng Karaoke Word Pop
 const KaraokeWordBounce: React.FC<{
   text: string;
   durationInFrames: number;
@@ -546,46 +544,113 @@ const KaraokeWordBounce: React.FC<{
       curr = end;
       return { word, start, end };
     });
-  }, [text, durationInFrames, wordTimings]);
+  }, [text, durationInFrames, wordTimings, sceneStartFrame]);
+
+  // GIẢI PHÁP 1: CHIA CỤM CUỐN CHIẾU 1 DÒNG (PAGED CHUNKING 4–6 TỪ)
+  // Chia câu thoại thành từng cụm ngắn 4–6 từ (hoặc ngắt khi gặp dấu phẩy/chấm)
+  // để màn hình LUÔN DUY TRÌ ĐÚNG 1 DÒNG DUY NHẤT, giải phóng hơn 70% tầm nhìn B-roll
+  const chunks = React.useMemo(() => {
+    if (words.length === 0) return [];
+
+    const list: { words: typeof words; start: number; end: number }[] = [];
+    let current: typeof words = [];
+
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      current.push(w);
+
+      const cleanWord = w.word.trim();
+      const hasPunctuation = /[.,!?;:…]$/.test(cleanWord);
+      const isMaxWords = current.length >= 6;
+      const isGoodSplit = hasPunctuation && current.length >= 3;
+      const isLast = i === words.length - 1;
+
+      if (isLast || isMaxWords || isGoodSplit) {
+        list.push({
+          words: current,
+          start: current[0].start,
+          end: current[current.length - 1].end,
+        });
+        current = [];
+      }
+    }
+
+    if (current.length > 0) {
+      if (list.length > 0 && current.length <= 2) {
+        list[list.length - 1].words.push(...current);
+        list[list.length - 1].end = current[current.length - 1].end;
+      } else {
+        list.push({
+          words: current,
+          start: current[0].start,
+          end: current[current.length - 1].end,
+        });
+      }
+    }
+
+    return list;
+  }, [words]);
+
+  // Xác định chunk đang active tại frame hiện tại
+  const activeChunk = React.useMemo(() => {
+    if (chunks.length === 0) return null;
+
+    for (let i = 0; i < chunks.length; i++) {
+      const c = chunks[i];
+      const next = chunks[i + 1];
+      const chunkEnd = next ? next.start : durationInFrames;
+      if (frame >= c.start && frame < chunkEnd) {
+        return c;
+      }
+    }
+
+    if (frame < chunks[0].start) return chunks[0];
+    return chunks[chunks.length - 1];
+  }, [chunks, frame, durationInFrames]);
+
+  if (!activeChunk) return null;
 
   return (
     <div
       style={{
-        fontSize: 38,
-        lineHeight: 1.6,
+        fontSize: 36,
+        lineHeight: 1.4,
+        letterSpacing: 0.5,
         textAlign: "center",
         display: "flex",
-        flexWrap: "wrap",
+        flexWrap: "nowrap",
         justifyContent: "center",
         alignItems: "center",
-        rowGap: 10,
         columnGap: 10,
+        whiteSpace: "nowrap",
       }}
     >
-      {words.map((item, idx) => {
+      {activeChunk.words.map((item, idx) => {
         const isCurrent = frame >= item.start && frame < item.end;
         const isPast = frame >= item.end;
 
         let scale = 1.0;
-        let color = "rgba(255, 255, 255, 0.55)";
+        let color = "rgba(255, 255, 255, 0.65)";
         let fontWeight = 600;
-        let textShadow = "0 2px 8px rgba(0,0,0,0.85)";
+        let textShadow = "0 2px 8px rgba(0, 0, 0, 0.9)";
 
         if (isCurrent) {
           const progress =
             (frame - item.start) / Math.max(item.end - item.start, 1);
-          // Hiệu ứng nảy: giật to lên 1.25x rồi hạ về 1.14x
-          scale = interpolate(progress, [0, 0.25, 1], [1.08, 1.25, 1.14], {
+          // Hiệu ứng nảy: giật to lên 1.20x rồi hạ về 1.12x
+          scale = interpolate(progress, [0, 0.25, 1], [1.06, 1.20, 1.12], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           });
-          color = "#fbbf24"; // Màu vàng kim rực rỡ
+          color = "#fbbf24"; // Màu vàng kim hoàng gia rực rỡ
           fontWeight = 900;
           textShadow =
-            "0 0 25px rgba(251, 191, 36, 0.95), 0 0 10px rgba(251, 191, 36, 0.7), 0 3px 10px rgba(0,0,0,0.95)";
+            "0 0 25px rgba(251, 191, 36, 0.95), 0 0 10px rgba(251, 191, 36, 0.8), 0 3px 12px rgba(0, 0, 0, 0.95)";
         } else if (isPast) {
           color = "#ffffff";
           fontWeight = 700;
+          textShadow =
+            "0 2px 10px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.8)";
         }
 
         return (
@@ -608,52 +673,38 @@ const KaraokeWordBounce: React.FC<{
   );
 };
 
-// Caption Card Lower-Third với Karaoke Word Bounce
+// Caption Card Lower-Third theo GIẢI PHÁP 1: Ôm gọn đúng 1 dòng duy nhất, không che cảnh
 const PacedCaptionCard: React.FC<{ scene: SceneItem }> = ({ scene }) => {
   return (
     <div
       style={{
         position: "absolute",
-        bottom: 270, // Vùng an toàn chuẩn tránh caption TikTok
-        left: 50,
-        right: 50,
+        bottom: 270, // Vùng an toàn chuẩn tránh caption TikTok / Shorts UI
+        left: 30,
+        right: 30,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        textAlign: "center",
+        justifyContent: "center",
         zIndex: 20,
       }}
     >
       <div
         style={{
-          backgroundColor: "rgba(10, 15, 30, 0.85)",
-          borderRadius: 26,
-          padding: "32px 38px",
+          backgroundColor: "rgba(10, 15, 30, 0.82)",
+          borderRadius: 22,
+          padding: "14px 28px",
           border: "1px solid rgba(255, 255, 255, 0.16)",
-          backdropFilter: "blur(24px)",
+          backdropFilter: "blur(20px)",
           boxShadow:
-            "0 24px 60px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.25)",
-          maxWidth: 980,
-          width: "100%",
+            "0 12px 36px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.2)",
+          display: "inline-flex",
+          justifyContent: "center",
+          alignItems: "center",
+          maxWidth: 1000,
         }}
       >
-        {scene.highlight && (
-          <div
-            style={{
-              fontSize: 38,
-              fontWeight: 900,
-              color: "#fbbf24",
-              lineHeight: 1.3,
-              marginBottom: 16,
-              letterSpacing: 1.5,
-              textShadow: "0 4px 20px rgba(251, 191, 36, 0.45)",
-            }}
-          >
-            “ {scene.highlight} ”
-          </div>
-        )}
-
-        {/* Lời thoại giọng đọc nháy to từng từ theo nhịp đọc */}
+        {/* Lời thoại giọng đọc chạy cuốn chiếu 1 dòng duy nhất */}
         <KaraokeWordBounce
           text={scene.text}
           durationInFrames={scene.durationInFrames}
