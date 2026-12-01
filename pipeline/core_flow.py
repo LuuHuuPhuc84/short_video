@@ -133,6 +133,24 @@ def launch_flow_browser(port: int = 9222, profile_dir: Optional[Path] = None):
         print("[!] Không tìm thấy trình duyệt Chrome hoặc Edge trên máy tính.")
         return False
 
+    # Nếu dùng Edge và chỉ có tiến trình chạy ngầm Startup Boost (--no-startup-window), tự động dọn để mở được cổng 9222
+    if "msedge.exe" in chrome_exe.lower() and os.name == "nt":
+        try:
+            ps_cmd = (
+                "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" "
+                "| Select-Object -ExpandProperty CommandLine"
+            )
+            res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=5)
+            lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
+            has_startup_boost = any("--no-startup-window" in ln for ln in lines)
+            has_user_window = any("--type=" not in ln and "--no-startup-window" not in ln and f"--remote-debugging-port={port}" not in ln for ln in lines)
+            if has_startup_boost and not has_user_window:
+                print("[*] Phát hiện Edge Startup Boost chạy ngầm, tự động dọn để mở cổng 9222...")
+                subprocess.run(["taskkill", "/F", "/IM", "msedge.exe"], capture_output=True, timeout=5)
+                time.sleep(1.5)
+        except Exception:
+            pass
+
     cmd = [
         chrome_exe,
         f"--remote-debugging-port={port}",
@@ -140,6 +158,7 @@ def launch_flow_browser(port: int = 9222, profile_dir: Optional[Path] = None):
         f"--user-data-dir={str(profile_dir)}",
         "--no-first-run",
         "--no-default-browser-check",
+        "--disable-background-mode",
         "https://flow.google"
     ]
     print(f"[*] Đang khởi động trình duyệt Chrome với profile: {profile_dir} (Port {port})...")
