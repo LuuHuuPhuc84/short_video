@@ -51,6 +51,9 @@
   - Quy trình sao lưu (`python pipeline/cli.py backup`) bắt buộc đóng gói 100% `pipeline/voices/` và `assets_hub/voice_clones/` vào gói `2_short_video_full_pack.zip` để phục hồi nguyên vẹn tức thì trên máy mới.
 - **BẢO VỆ VIDEO ĐÃ CÔNG CHIẾU:**
   - Các video đã công chiếu hoặc người dùng đánh dấu đã phát sóng (ví dụ `nct_v08`) loại trừ 100% khỏi các lệnh batch render lại.
+- **QUY CHUẨN PHỤ ĐỀ 1 DÒNG (48PX) & B-ROLL KHÔNG LẶP:**
+  - Phụ đề trong `ZenShortVideo.tsx` bắt buộc hiển thị **1 dòng duy nhất** cuốn chiếu (cụm 4–5 từ / ≤ 24 ký tự, `fontSize: 48`, không nhồi Highlight vào hộp phụ đề) để không che mất B-roll.
+  - B-roll cắt sạch không tự lặp đoạn; nếu clip ngắn hơn cảnh, truyền chuẩn `videoDurationInFrames` để Remotion quay chậm (`playbackRate >= 0.4x`) vừa khít cảnh.
 
 ---
 
