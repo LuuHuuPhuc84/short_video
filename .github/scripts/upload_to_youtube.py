@@ -197,19 +197,37 @@ def upload_short_to_youtube(video_path, video_id):
             break
 
     if thumb_path:
+        import time
         try:
-            print(f"🖼️ Đang tự động upload Thumbnail lên YouTube: {thumb_path.name}...")
-            thumb_media = MediaFileUpload(str(thumb_path), mimetype="image/jpeg")
-            youtube.thumbnails().set(
-                videoId=yt_id,
-                media_body=thumb_media
-            ).execute()
-            print("✅ ĐÃ UPLOAD THUMBNAIL LÊN YOUTUBE THÀNH CÔNG 100%!")
-        except Exception as te:
-            print(f"ℹ️ Không thể set thumbnail tự động qua API (Do chính sách Shorts API hoặc kênh chưa xác minh SĐT): {te}")
-            print(f"👉 Bạn có thể click vào link Studio để upload thủ công trong 2 giây: {studio_url}")
+            from PIL import Image
+            with Image.open(thumb_path) as im:
+                if im.size != (1080, 1920) or im.format != "JPEG":
+                    im = im.convert("RGB").resize((1080, 1920), Image.LANCZOS)
+                    im.save(thumb_path, format="JPEG", quality=95)
+                    print(f"🔧 Đã chuẩn hóa Thumbnail về 1080x1920 JPEG: {thumb_path.name}")
+        except Exception as pe:
+            print(f"⚠️ Không thể kiểm tra/chuẩn hóa ảnh Thumbnail bằng PIL: {pe}")
+
+        thumb_ok = False
+        for attempt in range(1, 4):
+            try:
+                print(f"🖼️ Đang upload Thumbnail lên YouTube (Lần {attempt}/3): {thumb_path.name}...")
+                thumb_media = MediaFileUpload(str(thumb_path), mimetype="image/jpeg")
+                youtube.thumbnails().set(
+                    videoId=yt_id,
+                    media_body=thumb_media
+                ).execute()
+                print("✅ ĐÃ UPLOAD THUMBNAIL LÊN YOUTUBE THÀNH CÔNG 100%!")
+                thumb_ok = True
+                break
+            except Exception as te:
+                print(f"⚠️ Lỗi upload Thumbnail lần {attempt}/3: {te}")
+                if attempt < 3:
+                    time.sleep(3)
+        if not thumb_ok:
+            print(f"❌ CẢNH BÁO: Không thể set Thumbnail tự động sau 3 lần thử. Cần kiểm tra lại hoặc upload qua Studio: {studio_url}")
     else:
-        print("ℹ️ Không tìm thấy file thumbnail để upload kèm.")
+        print("⚠️ CẢNH BÁO: Không tìm thấy file thumbnail để upload kèm.")
 
     # TỰ ĐỘNG XÓA BẢN VIDEO CŨ NẾU CÓ YÊU CẦU THAY THẾ (replace_youtube_id)
     old_yt_id = None

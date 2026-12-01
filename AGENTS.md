@@ -110,7 +110,7 @@
 ### Bước 5 — One-Shot Cloud Sync & Xuất bản (Definition of Done - DoD)
 Một video Shorts được coi là **HOÀN THÀNH (DONE)** khi và chỉ khi thỏa mãn đầy đủ 4 điều kiện:
 1. File Video MP4 (CRF 16) + Thumbnail + info.json + input/ đã tải trọn gói lên Google Drive chuẩn (`1FUTzv6wXSe6o-0q_7Fuy-al7b9CsZ2qx`).
-2. Video đã được upload lên YouTube Shorts ở trạng thái **Scheduled** (đúng lịch đã hẹn), đã gắn Thumbnail, tick `containsSyntheticMedia: True` và có credit nhạc hợp lệ.
+2. Video đã được upload lên YouTube Shorts ở trạng thái **Scheduled** (đúng lịch đã hẹn), bắt buộc gắn và xác nhận thành công Thumbnail chuẩn dọc `1080x1920` JPEG qua YouTube API (`thumbnails().set()`), tick `containsSyntheticMedia: True` và có credit nhạc hợp lệ.
 3. Cập nhật trạng thái, link và lịch phát sóng vào Excel `scripts_short_video.xlsx` và `info.json`.
 4. Nhánh tạm `render-{video_id}` đã được xóa sạch trên GitHub (Zero-Trace).
 
