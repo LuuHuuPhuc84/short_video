@@ -546,23 +546,24 @@ const KaraokeWordBounce: React.FC<{
     });
   }, [text, durationInFrames, wordTimings, sceneStartFrame]);
 
-  // GIẢI PHÁP 1: CHIA CỤM CUỐN CHIẾU 1 DÒNG (PAGED CHUNKING 4–6 TỪ)
-  // Chia câu thoại thành từng cụm ngắn 4–6 từ (hoặc ngắt khi gặp dấu phẩy/chấm)
-  // để màn hình LUÔN DUY TRÌ ĐÚNG 1 DÒNG DUY NHẤT, giải phóng hơn 70% tầm nhìn B-roll
+  // GIẢI PHÁP 1 (Cỡ chữ lớn 48px): CHIA CỤM CUỐN CHIẾU 1 DÒNG (4–5 TỪ / <=22 KÝ TỰ)
+  // Chia câu thoại thành từng cụm ngắn để chữ 48px LUÔN NẰM GỌN 1 DÒNG, không tràn mép ngang
   const chunks = React.useMemo(() => {
     if (words.length === 0) return [];
 
     const list: { words: typeof words; start: number; end: number }[] = [];
     let current: typeof words = [];
+    let charCount = 0;
 
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
       current.push(w);
+      charCount += w.word.trim().length + 1;
 
       const cleanWord = w.word.trim();
       const hasPunctuation = /[.,!?;:…]$/.test(cleanWord);
-      const isMaxWords = current.length >= 6;
-      const isGoodSplit = hasPunctuation && current.length >= 3;
+      const isMaxWords = current.length >= 5 || charCount >= 24;
+      const isGoodSplit = hasPunctuation && current.length >= 2;
       const isLast = i === words.length - 1;
 
       if (isLast || isMaxWords || isGoodSplit) {
@@ -572,6 +573,7 @@ const KaraokeWordBounce: React.FC<{
           end: current[current.length - 1].end,
         });
         current = [];
+        charCount = 0;
       }
     }
 
@@ -613,15 +615,15 @@ const KaraokeWordBounce: React.FC<{
   return (
     <div
       style={{
-        fontSize: 36,
-        lineHeight: 1.4,
-        letterSpacing: 0.5,
+        fontSize: 48,
+        lineHeight: 1.35,
+        letterSpacing: 0.4,
         textAlign: "center",
         display: "flex",
         flexWrap: "nowrap",
         justifyContent: "center",
         alignItems: "center",
-        columnGap: 10,
+        columnGap: 12,
         whiteSpace: "nowrap",
       }}
     >
@@ -637,8 +639,8 @@ const KaraokeWordBounce: React.FC<{
         if (isCurrent) {
           const progress =
             (frame - item.start) / Math.max(item.end - item.start, 1);
-          // Hiệu ứng nảy: giật to lên 1.20x rồi hạ về 1.12x
-          scale = interpolate(progress, [0, 0.25, 1], [1.06, 1.20, 1.12], {
+          // Hiệu ứng nảy nhẹ 1.16x để chữ 48px không va chạm từ kế bên
+          scale = interpolate(progress, [0, 0.25, 1], [1.04, 1.16, 1.10], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           });
@@ -673,15 +675,15 @@ const KaraokeWordBounce: React.FC<{
   );
 };
 
-// Caption Card Lower-Third theo GIẢI PHÁP 1: Ôm gọn đúng 1 dòng duy nhất, không che cảnh
+// Caption Card Lower-Third theo GIẢI PHÁP 1: Ôm gọn đúng 1 dòng duy nhất, cỡ chữ lớn 48px dễ đọc
 const PacedCaptionCard: React.FC<{ scene: SceneItem }> = ({ scene }) => {
   return (
     <div
       style={{
         position: "absolute",
         bottom: 270, // Vùng an toàn chuẩn tránh caption TikTok / Shorts UI
-        left: 30,
-        right: 30,
+        left: 24,
+        right: 24,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -692,8 +694,8 @@ const PacedCaptionCard: React.FC<{ scene: SceneItem }> = ({ scene }) => {
       <div
         style={{
           backgroundColor: "rgba(10, 15, 30, 0.82)",
-          borderRadius: 22,
-          padding: "14px 28px",
+          borderRadius: 24,
+          padding: "16px 32px",
           border: "1px solid rgba(255, 255, 255, 0.16)",
           backdropFilter: "blur(20px)",
           boxShadow:
@@ -701,7 +703,7 @@ const PacedCaptionCard: React.FC<{ scene: SceneItem }> = ({ scene }) => {
           display: "inline-flex",
           justifyContent: "center",
           alignItems: "center",
-          maxWidth: 1000,
+          maxWidth: 1020,
         }}
       >
         {/* Lời thoại giọng đọc chạy cuốn chiếu 1 dòng duy nhất */}
