@@ -67,13 +67,13 @@ def main():
     p_voice = subparsers.add_parser("voice", help="Sinh giọng đọc VieNeu v3 Turbo & Whisper Karaoke Text Lock")
     p_voice.add_argument("action", choices=["gen", "align"], help="Hành động (gen, align)")
     p_voice.add_argument("video_id", help="Mã video")
-    p_voice.add_argument("--voice", default="Thiện Minh", help="Tên giọng đọc")
+    p_voice.add_argument("--voice", default="giongnu2", help="Tên giọng đọc (mặc định: giongnu2 Hải Khuê / giongnu1 / Thiện Minh)")
     p_voice.add_argument("--speed", type=float, default=1.0, help="Tốc độ đọc (1.0 tự nhiên)")
     p_voice.add_argument("--pause", type=float, default=0.18, help="Khoảng thở (0.18s dồn dập)")
 
-    # 7. B-roll (Thẩm định, Fast Scene Swap & Safe Tracker)
-    p_broll = subparsers.add_parser("broll", help="Thẩm định B-roll, Đổi cảnh siêu tốc 1s & Sổ cái phân đoạn an toàn")
-    p_broll.add_argument("action", choices=["inspect", "swap", "tracker"], help="Hành động (inspect, swap, tracker)")
+    # 7. B-roll (Thẩm định, Fast Scene Swap, Audit & Safe Tracker)
+    p_broll = subparsers.add_parser("broll", help="Thẩm định B-roll, Đổi cảnh siêu tốc 1s, Audit sổ cái & Safe Tracker")
+    p_broll.add_argument("action", choices=["inspect", "swap", "tracker", "audit"], help="Hành động (inspect, swap, tracker, audit)")
     p_broll.add_argument("video_id", nargs="?", default="", help="Mã video (nếu dùng inspect/swap)")
     p_broll.add_argument("--scene", type=int, help="Số thứ tự cảnh (1, 2, 3...) khi swap")
     p_broll.add_argument("--clip", help="Đường dẫn hoặc tên clip mới khi swap")
@@ -86,9 +86,10 @@ def main():
     p_thumb.add_argument("--image", help="Đường dẫn ảnh nền tùy chọn")
 
     # 9. Cloud (GitHub Actions Worker)
-    p_cloud = subparsers.add_parser("cloud", help="Điều phối Cloud Render Worker trên GitHub Actions")
-    p_cloud.add_argument("action", choices=["batch", "single", "status"], help="Hành động (batch, single, status)")
-    p_cloud.add_argument("videos", nargs="*", default=[], help="Danh sách video_id khi render batch/single")
+    p_cloud = subparsers.add_parser("cloud", help="Điều phối Cloud Render & Upload Worker trên GitHub Actions")
+    p_cloud.add_argument("action", choices=["batch", "single", "status", "upload"], help="Hành động (batch, single, status, upload)")
+    p_cloud.add_argument("videos", nargs="*", default=[], help="Danh sách video_id khi render batch/single hoặc upload")
+    p_cloud.add_argument("--dry-run", action="store_true", help="Chạy thử cloud upload (không upload thật)")
 
     # 10. Doctor (System Health)
     subparsers.add_parser("doctor", help="Khám sức khỏe toàn diện hệ thống (Token Drive, YouTube, GitHub, Disk)")
@@ -115,6 +116,12 @@ def main():
     p_all = subparsers.add_parser("all", help="Quy trình trọn gói: Render -> Drive -> YouTube")
     p_all.add_argument("video_id", help="Mã video")
     p_all.add_argument("--local", action="store_true", help="Render local")
+
+    # 15. Description & Copyright
+    p_desc = subparsers.add_parser("desc", help="Quản lý và chuẩn hóa mô tả YouTube & bản quyền CC BY 4.0")
+    p_desc.add_argument("action", choices=["check", "sync"], help="Hành động (check, sync)")
+    p_desc.add_argument("video_id", help="Mã video")
+    p_desc.add_argument("--update-youtube", action="store_true", help="Cập nhật trực tiếp lên YouTube")
 
     args = parser.parse_args()
 
@@ -187,6 +194,9 @@ def main():
         elif args.action == "tracker":
             from broll_tracker import print_tracker_report
             print_tracker_report()
+        elif args.action == "audit":
+            from core_broll import audit_asset_registry
+            audit_asset_registry(auto_fix=True)
         elif args.action == "swap":
             if not args.video_id or not args.scene or not args.clip:
                 print("❌ Cần truyền đầy đủ: python pipeline/cli.py broll swap <video_id> --scene <n> --clip <path>")
@@ -199,7 +209,7 @@ def main():
             generate_thumbnail(args.video_id, title_hook=args.hook, image_source=getattr(args, "image", None), project_type="short")
 
     elif args.command == "cloud":
-        from core_cloud import render_batch, render_single, get_cloud_status
+        from core_cloud import render_batch, render_single, get_cloud_status, trigger_daily_upload
         if args.action == "batch":
             if not args.videos:
                 print("❌ Cần truyền danh sách video: python pipeline/cli.py cloud batch vid1 vid2...")
@@ -210,6 +220,9 @@ def main():
                 print("❌ Cần truyền video_id: python pipeline/cli.py cloud single <video_id>")
                 sys.exit(1)
             render_single(args.videos[0])
+        elif args.action == "upload":
+            vid = args.videos[0] if args.videos else ""
+            trigger_daily_upload(video_id=vid, dry_run=args.dry_run)
         elif args.action == "status":
             get_cloud_status()
 
@@ -287,6 +300,14 @@ def main():
                 print("❌ Cần truyền video_id: python pipeline/cli.py flow batch <video_id> [--project {short,long}]")
                 sys.exit(1)
             generate_batch_scenes(args.video_id, project=args.project, start_scene=args.from_scene, end_scene=args.to_scene)
+
+    elif args.command == "desc":
+        from core_description import inspect_description, sync_description_to_all
+        if args.action == "check":
+            ok, msg, _ = inspect_description(args.video_id)
+            print(msg)
+        elif args.action == "sync":
+            sync_description_to_all(args.video_id, update_youtube=args.update_youtube)
 
 if __name__ == "__main__":
     main()

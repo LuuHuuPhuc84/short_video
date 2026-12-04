@@ -12,10 +12,11 @@
 ---
 
 ## 1. QUY TẮC BẤT BIẾN (STRICT POLICIES)
-- **100% CLOUD RENDER & CLOUD UPLOAD (GITHUB ACTIONS):**
-  - Toàn bộ Render MP4 (Studio Quality CRF 16, 320k audio) và Upload YouTube Shorts (kèm thumbnail, lịch Scheduled, tick `containsSyntheticMedia: True`) BẮT BUỘC 100% do GitHub Actions Cloud Worker thực hiện (`python pipeline/cli.py {render|cloud}`).
+- **100% CLOUD RENDER & CLOUD UPLOAD TÁCH 2 PHA (GITHUB ACTIONS):**
+  - Toàn bộ Render MP4 (Studio Quality CRF 16, 320k audio) và Upload YouTube Shorts (kèm thumbnail, lịch Scheduled, tick `containsSyntheticMedia: True`) BẮT BUỘC 100% do GitHub Actions Cloud Worker thực hiện.
   - Tuyệt đối KHÔNG render local (trừ khi có cờ `--local` tường minh) và KHÔNG upload YouTube/Drive từ máy local.
-  - Máy local chỉ đóng gói nguyên liệu vào `output/{video_id}/input/` để commit lên nhánh tạm `render-{video_id}`. Cloud Worker render xong sẽ đồng bộ trọn gói 1 lần duy nhất lên Google Drive (`1FUTzv6wXSe6o-0q_7Fuy-al7b9CsZ2qx`), upload YouTube Shorts và dọn sạch nhánh tạm (Zero-Trace).
+  - **Pha 1 (Render → Drive):** `python pipeline/cli.py cloud {single|batch}` đẩy nguyên liệu lên nhánh tạm `render-{video_id}` / `render-batch`; Cloud Worker render xong đồng bộ trọn gói lên Google Drive (`1FUTzv6wXSe6o-0q_7Fuy-al7b9CsZ2qx`) rồi dọn sạch nhánh tạm (Zero-Trace), **không upload dồn lên YouTube**.
+  - **Pha 2 (Upload nhỏ giọt Drive → YouTube):** Workflow `upload_short_video.yml` (Make.com gọi mỗi ngày 1 lần hoặc chạy `python pipeline/cli.py cloud upload`) tự quét Drive, kiểm tra giới hạn `MAX_UPLOADS_PER_24H=1` và cờ `youtube_uploaded.json` + YouTube API chống trùng, rồi mới upload đúng 01 video/ngày.
 - **100% CẮT VIDEO B-ROLL TẠI LOCAL TRƯỚC KHI ĐẨY LÊN GITHUB:**
   - Toàn bộ việc cắt tỉa (trim/cut) B-roll theo đúng thời lượng từng phân cảnh (`start`, `duration`), căn chuẩn tỷ lệ dọc 9:16 (1080x1920) BẮT BUỘC thực hiện 100% tại máy Local trước khi đóng gói.
   - Tuyệt đối KHÔNG đẩy các file video gốc dài/nặng lên GitHub. Thư mục `output/{video_id}/input/` chỉ chứa các file B-roll đã cắt gọn chính xác (`{video_id}_scene{N}.mp4`) để giảm tối đa dung lượng Git payload (chống đứt gãy kết nối `RPC failed / curl 55/56`) và đảm bảo Cloud Runner không bị quá tải.
