@@ -1,5 +1,6 @@
 {
-  "max_uploads_per_24h": 1,
+  "max_uploads_per_window": 1,
+  "window_hours": 24,
   "publish_hour": "19:30",
-  "note": "Chỉnh trực tiếp tại đây và push lên main; Make.com chỉ cần gửi {\"ref\": \"main\"}."
+  "note": "Short: toi da 1 video moi 24h. Make.com chi can gui {\"ref\": \"main\"}."
 }
