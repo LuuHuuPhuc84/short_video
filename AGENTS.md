@@ -16,7 +16,7 @@
   - Toàn bộ Render MP4 (Studio Quality CRF 16, 320k audio) và Upload YouTube Shorts (kèm thumbnail, lịch Scheduled, tick `containsSyntheticMedia: True`) BẮT BUỘC 100% do GitHub Actions Cloud Worker thực hiện.
   - Tuyệt đối KHÔNG render local (trừ khi có cờ `--local` tường minh) và KHÔNG upload YouTube/Drive từ máy local.
   - **Pha 1 (Render → Drive):** `python pipeline/cli.py cloud {single|batch}` đẩy nguyên liệu lên nhánh tạm `render-{video_id}` / `render-batch`; Cloud Worker render xong đồng bộ trọn gói lên Google Drive (`1FUTzv6wXSe6o-0q_7Fuy-al7b9CsZ2qx`) rồi dọn sạch nhánh tạm (Zero-Trace), **không upload dồn lên YouTube**.
-  - **Pha 2 (Upload nhỏ giọt Drive → YouTube):** Workflow `upload_short_video.yml` (Make.com gọi mỗi ngày 1 lần hoặc chạy `python pipeline/cli.py cloud upload`) tự quét Drive, kiểm tra giới hạn `MAX_UPLOADS_PER_24H=1` và cờ `youtube_uploaded.json` + YouTube API chống trùng, rồi mới upload đúng 01 video/ngày.
+  - **Pha 2 (Upload nhỏ giọt Drive → YouTube):** Workflow `upload_short_video.yml` (Antigravity Automation chạy mỗi ngày lúc `09:00` hoặc chạy thủ công `python pipeline/cli.py upload run`) tự quét Drive, kiểm tra giới hạn `upload_policy.json` (mặc định `1` video/24h) và cờ `youtube_uploaded.json` + YouTube API chống trùng, rồi mới upload đúng 01 video/ngày.
 - **100% CẮT VIDEO B-ROLL TẠI LOCAL TRƯỚC KHI ĐẨY LÊN GITHUB:**
   - Toàn bộ việc cắt tỉa (trim/cut) B-roll theo đúng thời lượng từng phân cảnh (`start`, `duration`), căn chuẩn tỷ lệ dọc 9:16 (1080x1920) BẮT BUỘC thực hiện 100% tại máy Local trước khi đóng gói.
   - Tuyệt đối KHÔNG đẩy các file video gốc dài/nặng lên GitHub. Thư mục `output/{video_id}/input/` chỉ chứa các file B-roll đã cắt gọn chính xác (`{video_id}_scene{N}.mp4`) để giảm tối đa dung lượng Git payload (chống đứt gãy kết nối `RPC failed / curl 55/56`) và đảm bảo Cloud Runner không bị quá tải.
@@ -48,7 +48,7 @@
 - **TÍNH BẤT BIẾN KHI CHẠY LẠI (IDEMPOTENCY):**
   - Nếu nguyên liệu hợp lệ đã có trong `output/{video_id}/input/` (file `.wav` giọng đọc, ảnh `.jpg`), bắt buộc tái sử dụng, không tự ý gọi lại API TTS hoặc sinh ảnh để tiết kiệm chi phí và giữ đồng bộ Whisper.
 - **QUY CHUẨN SAO LƯU VOICE PRESETS & REFERENCE CLONES:**
-  - Toàn bộ giọng đọc chuẩn của kênh (`giongnu1`, `giongnu2` Hải Khuê, `Thiện Minh`, `laytutritueconhan`) bắt buộc lưu đầy đủ file gốc tại `assets_hub/voice_clones/` và preset tại `pipeline/voices/`.
+  - Toàn bộ giọng đọc chuẩn/yêu thích của kênh (`giongnu1`, `giongnu2` Hải Khuê, `giongnu3` speed 0.88, `Thiện Minh`, `laytutritueconhan`) bắt buộc lưu đầy đủ file gốc tại `assets_hub/voice_clones/` và preset tại `pipeline/voices/`.
   - Quy trình sao lưu (`python pipeline/cli.py backup`) bắt buộc đóng gói 100% `pipeline/voices/` và `assets_hub/voice_clones/` vào gói `2_short_video_full_pack.zip` để phục hồi nguyên vẹn tức thì trên máy mới.
 - **BẢO VỆ VIDEO ĐÃ CÔNG CHIẾU:**
   - Các video đã công chiếu hoặc người dùng đánh dấu đã phát sóng (ví dụ `nct_v08`) loại trừ 100% khỏi các lệnh batch render lại.
@@ -85,6 +85,7 @@
 ## 3. QUY TRÌNH PHÊ DUYỆT & SẢN XUẤT (5 BƯỚC CHUẨN)
 
 ### Bước 1 — Kịch bản, Cấp Video ID & Hỏi Giờ Schedule
+0. **Đọc vòng lặp dữ liệu (`DAILY_OPTIMIZATION_BRIEF.md`):** Trước khi lên ý tưởng mới, bắt buộc đọc `DAILY_OPTIMIZATION_BRIEF.md` để ưu tiên chủ đề thuộc Top 3 hiệu quả cao và tránh lặp lỗi Retention thấp.
 1. **Cấp Video ID tự động:** Đọc số thứ tự tập lớn nhất từ `scripts_short_video.xlsx` hoặc thư mục `output/` để tăng +1 (ví dụ `nct_v25` -> `nct_v26`). Tuyệt đối không đặt trùng ID cũ.
 2. **Soạn kịch bản:** Viết kịch bản vào Excel `scripts_short_video.xlsx` (Sheet mới ở vị trí đầu tiên `index=0`, không freeze panes). Chi tiết xem `docs/guidelines/script_and_title_rules.md`.
 3. **BẮT BUỘC DỪNG LẠI:** Thông báo người dùng duyệt kịch bản và **chủ động gợi ý 1 khung giờ vàng tiếp theo** còn trống:

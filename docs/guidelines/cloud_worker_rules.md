@@ -14,7 +14,7 @@
     3. Tải trọn gói 1 lần duy nhất lên Google Drive (`1FUTzv6wXSe6o-0q_7Fuy-al7b9CsZ2qx`): gồm file MP4 hoàn chỉnh, Thumbnail nghệ thuật, `info.json`, và toàn bộ thư mục `input/`.
     4. Xóa sạch nhánh tạm `render-{video_id}` / `render-batch` trên GitHub (Zero-Trace). Không tự upload YouTube ngay sau render.
   - **Pha 2 — Cloud Daily Upload nhỏ giọt (`upload_short_video.yml` + `.github/scripts/daily_upload_from_drive.py`):**
-    1. Kích hoạt định kỳ mỗi ngày 1 lần qua **Make.com** (`workflow_dispatch` trên nhánh `main`) hoặc thủ công qua `python pipeline/cli.py cloud upload`.
+    1. Kích hoạt định kỳ mỗi ngày lúc `09:00` qua **Antigravity Automation** (`workflow_dispatch` trên nhánh `main`) hoặc thủ công qua `python pipeline/cli.py upload run`.
     2. Chốt chặn cứng `MAX_UPLOADS_PER_24H = 1`: kiểm tra YouTube API trong 24h gần nhất; nếu đã có video upload thì dừng an toàn.
     3. Quét các thư mục `nct_v*` trên Google Drive, bỏ qua thư mục đã có cờ `youtube_uploaded.json` và đối chiếu `#nct_vXXX` trên YouTube API để chống up trùng tuyệt đối.
     4. Tải MP4 + Thumbnail `1080x1920` + `info.json` của đúng **01 tập** kế tiếp, upload YouTube Shorts (Scheduled `19:30`, tick `containsSyntheticMedia: True`) và ghi file cờ `youtube_uploaded.json` vào thư mục Drive đó.
