@@ -7,8 +7,10 @@ import {
   Sequence,
   staticFile,
   useCurrentFrame,
+  useVideoConfig,
   interpolate,
-  Loop,
+  spring,
+  Easing,
 } from "remotion";
 
 export interface WordTiming {
@@ -17,9 +19,19 @@ export interface WordTiming {
   endFrame: number;
 }
 
+export interface SubtitleLine {
+  text: string;
+  startFrame: number;
+  endFrame: number;
+  words: WordTiming[];
+}
+
+export type ScenePacing = "fast" | "medium" | "slow";
+
 export interface SceneItem {
   scene: number;
   tag?: string;
+  pacing?: ScenePacing;
   text: string;
   highlight: string;
   image: string;
@@ -27,7 +39,18 @@ export interface SceneItem {
   startFrame: number;
   durationInFrames: number;
   words?: WordTiming[];
+  subtitleLines?: SubtitleLine[];
 }
+
+export type LayoutVariant =
+  | "story_5scene"
+  | "minimal_quote"
+  | "contrast_split"
+  | "editorial_card"
+  | string;
+
+export type SubtitleStyle = "glass_pill" | "clean_shadow" | "warm_paper" | string;
+export type CaptionPosition = "lower" | "center_low" | string;
 
 export interface ZenShortVideoProps {
   id?: string;
@@ -44,7 +67,17 @@ export interface ZenShortVideoProps {
   durationInFrames?: number;
   audioFile?: string;
   thumbnailImage?: string;
-  stylePreset?: "zen_amber" | "clean_natural" | "vintage_warm" | "film_contrast" | string;
+  stylePreset?:
+    | "zen_amber"
+    | "clean_natural"
+    | "vintage_warm"
+    | "film_contrast"
+    | "mist_zen"
+    | "ink_charcoal"
+    | string;
+  layoutVariant?: LayoutVariant;
+  subtitleStyle?: SubtitleStyle;
+  captionPosition?: CaptionPosition;
   showHeroHeader?: boolean;
   scenes?: SceneItem[];
 }
@@ -78,6 +111,16 @@ export const STYLE_PRESETS: Record<string, StylePresetConfig> = {
     washColor: "rgba(10, 15, 30, 0.03)",
     vignette: "radial-gradient(circle at 50% 50%, transparent 70%, rgba(0, 0, 0, 0.20) 100%)",
   },
+  mist_zen: {
+    filter: "contrast(0.98) saturate(0.85) brightness(1.02)",
+    washColor: "rgba(148, 163, 184, 0.06)",
+    vignette: "radial-gradient(circle at 50% 50%, transparent 66%, rgba(15, 23, 42, 0.24) 100%)",
+  },
+  ink_charcoal: {
+    filter: "contrast(1.10) saturate(0.82) brightness(0.96)",
+    washColor: "rgba(24, 24, 27, 0.08)",
+    vignette: "radial-gradient(circle at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.34) 100%)",
+  },
 };
 
 export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
@@ -91,7 +134,6 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
   // Bỏ hoàn toàn khung tiêu đề thứ 2 (TitleHookHeader) để tránh lặp lại tiêu đề sau khi hết 1s Thumbnail
   const shouldShowTitleHook = false;
   const audioFile = props.audioFile || "voiceover_ch2.wav";
-  const thumbnailImage = props.thumbnailImage || "";
   const rawScenes = props.scenes || [];
   let accumulatedFrame = 0;
   const scenes: SceneItem[] = rawScenes.map((sc: any, idx: number) => {
@@ -112,6 +154,9 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
   const durationInFrames = props.durationInFrames || accumulatedFrame || 1800;
   const stylePresetKey = props.stylePreset || "zen_amber";
   const preset = STYLE_PRESETS[stylePresetKey] || STYLE_PRESETS.zen_amber;
+  const layoutVariant: LayoutVariant = props.layoutVariant || "story_5scene";
+  const subtitleStyle: SubtitleStyle = props.subtitleStyle || "glass_pill";
+  const captionPosition: CaptionPosition = props.captionPosition || "lower";
 
   return (
     <AbsoluteFill
@@ -123,16 +168,6 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
         overflow: "hidden",
       }}
     >
-      {/* 0. THUMBNAIL COVER FRAME (FRAME 0 - 30, TỨC 1 GIÂY ĐẦU TIÊN):
-          Bắt buộc hiển thị ảnh Thumbnail hoàn chỉnh 1080x1920 ở giây đầu tiên.
-          Tối ưu 100% cho YouTube Shorts khi chọn ảnh bìa (chỉ cần kéo về frame 0).
-          Sau 1s, cross-fade mượt mà sang video B-roll chuyển động. */}
-      {thumbnailImage && (
-        <Sequence from={0} durationInFrames={30}>
-          <ThumbnailCoverFrame imageSrc={thumbnailImage} />
-        </Sequence>
-      )}
-
       {/* 1. Dynamic B-roll Scenes với hiệu ứng Ken Burns luân phiên & gối đầu chống chớp đen */}
       {scenes.map((scene: SceneItem, index: number) => {
         const nextScene = scenes[index + 1];
@@ -157,6 +192,8 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
               imageSrc={scene.image ? staticFile(scene.image) : ""}
               durationInFrames={bgDuration}
               index={index}
+              sceneNumber={scene.scene}
+              pacing={scene.pacing}
               videoDurationInFrames={scene.videoDurationInFrames}
               filter={preset.filter}
             />
@@ -169,6 +206,9 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
         washColor={preset.washColor}
         vignette={preset.vignette}
       />
+
+      {/* 2b. Layout Variant Frame Layer (Mở rộng chống mệt mỏi định dạng) */}
+      <LayoutVariantOverlay layoutVariant={layoutVariant} />
 
       {/* 3. Audio (Single Pre-mixed Voiceover + Piano BGM - Tránh crash Temp trên Windows) */}
       <Audio src={staticFile(audioFile)} volume={1.0} />
@@ -196,7 +236,11 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
           from={scene.startFrame}
           durationInFrames={scene.durationInFrames}
         >
-          <PacedCaptionCard scene={scene} />
+          <PacedCaptionCard
+            scene={scene}
+            subtitleStyle={subtitleStyle}
+            captionPosition={captionPosition}
+          />
         </Sequence>
       ))}
 
@@ -215,29 +259,6 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
 
 // Backward-compatible alias
 export const BookVideoTNH = ZenShortVideo;
-
-// 0. Component ThumbnailCoverFrame: Khung hình 1s đầu (Frame 0–30) hiển thị 100% hình Thumbnail Shorts
-const ThumbnailCoverFrame: React.FC<{ imageSrc: string }> = ({ imageSrc }) => {
-  const frame = useCurrentFrame();
-  // Giữ nguyên 100% từ frame 0 đến 24, cross-fade mượt mà trong 5 frames (25–29) sang video B-roll
-  const opacity = interpolate(frame, [24, 29], [1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-  return (
-    <AbsoluteFill style={{ zIndex: 60, opacity }}>
-      <Img
-        src={staticFile(imageSrc)}
-        style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-        }}
-      />
-    </AbsoluteFill>
-  );
-};
 
 // Top Persistent Badge: Hiển thị thanh lịch tên sách và tác giả
 const TopBookBadge: React.FC<{ book: string; author: string }> = ({
@@ -369,14 +390,25 @@ const TitleHookHeader: React.FC<{
   );
 };
 
-// Background Ken Burns & Video B-roll với slow-motion, loop chống đứng hình và chuyển cảnh cross-fade
+// Background Ken Burns & Video B-roll với 6 Motion Archetypes theo Pacing, slow-motion và chuyển cảnh cross-fade
+const MOTION_ARCHETYPES_SHORT = [
+  { zoomIn: true, xFrom: -6, xTo: 6, yFrom: 0, yTo: -14, rotTo: 0.4 },
+  { zoomIn: false, xFrom: 6, xTo: -6, yFrom: -12, yTo: 10, rotTo: -0.4 },
+  { zoomIn: true, xFrom: 0, xTo: 0, yFrom: 14, yTo: -14, rotTo: 0.25 },
+  { zoomIn: false, xFrom: 0, xTo: 0, yFrom: -14, yTo: 14, rotTo: -0.25 },
+  { zoomIn: true, xFrom: -10, xTo: 10, yFrom: 8, yTo: -8, rotTo: 0.35 },
+  { zoomIn: true, xFrom: -2, xTo: 2, yFrom: 2, yTo: -2, rotTo: 0.1 },
+] as const;
+
 const SceneBackground: React.FC<{
   imageSrc: string;
   durationInFrames: number;
   index: number;
+  sceneNumber?: number;
+  pacing?: ScenePacing;
   videoDurationInFrames?: number;
   filter?: string;
-}> = ({ imageSrc, durationInFrames, index, videoDurationInFrames, filter }) => {
+}> = ({ imageSrc, durationInFrames, index, sceneNumber, pacing = "medium", videoDurationInFrames, filter }) => {
   const frame = useCurrentFrame();
 
   if (!imageSrc) {
@@ -387,11 +419,20 @@ const SceneBackground: React.FC<{
     imageSrc.toLowerCase().endsWith(".mp4") ||
     imageSrc.toLowerCase().endsWith(".webm");
 
-  const isEven = index % 2 === 0;
+  const fadeFrames = pacing === "fast" ? 6 : pacing === "slow" ? 18 : 12;
+  const ampMultiplier = pacing === "fast" ? 1.15 : pacing === "slow" ? 0.75 : 1.0;
+
+  // Chọn Motion Archetype đa dạng (tránh lặp đều chẵn/lẻ); đoạn slow ưu tiên archetype êm
+  const archetypeIdx =
+    pacing === "slow" && index % 3 === 2
+      ? 5
+      : (index * 5 + (sceneNumber || index)) % MOTION_ARCHETYPES_SHORT.length;
+  const arch = MOTION_ARCHETYPES_SHORT[archetypeIdx];
+
   // Tự động Macro Crop (1.08x - 1.20x) cho video B-roll tự quay để giấu góc rộng và tập trung chi tiết điện ảnh
-  const baseScale = isVideo ? 1.08 : 1.0;
-  const targetScale = isVideo ? 1.20 : 1.12;
-  const scale = isEven
+  const baseScale = isVideo ? 1.08 : 1.02;
+  const targetScale = isVideo ? 1.20 : 1.13;
+  const scale = arch.zoomIn
     ? interpolate(frame, [0, durationInFrames], [baseScale, targetScale], {
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
@@ -401,20 +442,53 @@ const SceneBackground: React.FC<{
         extrapolateRight: "clamp",
       });
 
-  const translateY = interpolate(
+  const translateX = interpolate(
     frame,
     [0, durationInFrames],
-    [0, isEven ? -16 : 12],
+    [arch.xFrom * ampMultiplier, arch.xTo * ampMultiplier],
     {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     }
   );
 
-  // Hiệu ứng hòa tan (cross-fade) 12 frame đầu cho các cảnh tiếp nối, loại bỏ hoàn toàn hiện tượng chớp đen
+  const translateY = interpolate(
+    frame,
+    [0, durationInFrames],
+    [arch.yFrom * ampMultiplier, arch.yTo * ampMultiplier],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    }
+  );
+
+  // Camera drift + Focus pull nhẹ cho ảnh AI tĩnh (tạo chiều sâu ống kính thật)
+  const rotateDeg = !isVideo
+    ? interpolate(
+        frame,
+        [0, durationInFrames],
+        [0, arch.rotTo * ampMultiplier],
+        { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+      )
+    : 0;
+  const focusBlur =
+    !isVideo && index > 0
+      ? interpolate(frame, [0, Math.min(12, fadeFrames)], [2.5, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.quad),
+        })
+      : 0;
+  const baseFilter = filter && filter !== "none" ? filter : "";
+  const combinedFilter =
+    focusBlur > 0.05
+      ? `${baseFilter} blur(${focusBlur.toFixed(2)}px)`.trim()
+      : baseFilter || "none";
+
+  // Hiệu ứng hòa tan (cross-fade) theo pacing cho các cảnh tiếp nối, loại bỏ hoàn toàn hiện tượng chớp đen
   const fadeIn =
     index > 0
-      ? interpolate(frame, [0, 12], [0, 1], {
+      ? interpolate(frame, [0, fadeFrames], [0, 1], {
           extrapolateLeft: "clamp",
           extrapolateRight: "clamp",
         })
@@ -439,7 +513,7 @@ const SceneBackground: React.FC<{
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            transform: `scale(${scale}) translateY(${translateY}px)`,
+            transform: `scale(${scale}) translate(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px)`,
             filter: filter || "none",
           }}
         />
@@ -450,8 +524,8 @@ const SceneBackground: React.FC<{
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            transform: `scale(${scale}) translateY(${translateY}px)`,
-            filter: filter || "none",
+            transform: `scale(${scale}) translate(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px) rotate(${rotateDeg.toFixed(3)}deg)`,
+            filter: combinedFilter,
           }}
         />
       )}
@@ -460,11 +534,26 @@ const SceneBackground: React.FC<{
 };
 
 // QUY CHUẨN TÔNG MÀU THEO PRESET (ZEN AMBER / CLEAN NATURAL / VINTAGE...):
+const AMBIENT_PARTICLES = Array.from({ length: 10 }, (_, i) => ({
+  id: i,
+  baseX: ((i * 37 + 13) % 88) + 6,
+  baseY: ((i * 53 + 19) % 80) + 10,
+  size: 2.5 + (i % 3) * 1.4,
+  speedY: 0.12 + (i % 4) * 0.04,
+  phase: i * 1.1,
+  maxOpacity: 0.16 + (i % 3) * 0.07,
+}));
+
+const GRAIN_SVG_DATA_URI =
+  "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")";
+
 const CinematicGradientOverlay: React.FC<{
   washColor?: string;
   vignette?: string;
 }> = ({ washColor, vignette }) => {
-  if (!washColor && !vignette) return null;
+  const frame = useCurrentFrame();
+  const grainOffsetX = (frame * 17) % 200;
+  const grainOffsetY = (frame * 23) % 200;
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none", zIndex: 5 }}>
@@ -487,6 +576,42 @@ const CinematicGradientOverlay: React.FC<{
           }}
         />
       )}
+      {/* Lớp Film Grain hữu cơ siêu nhẹ (3.5%) */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          backgroundImage: GRAIN_SVG_DATA_URI,
+          backgroundRepeat: "repeat",
+          backgroundSize: "200px 200px",
+          backgroundPosition: `${grainOffsetX}px ${grainOffsetY}px`,
+          opacity: 0.035,
+          mixBlendMode: "overlay",
+        }}
+      />
+      {/* Hạt bụi ánh sáng ấm trôi chậm */}
+      {AMBIENT_PARTICLES.map((p) => {
+        const y = ((p.baseY - frame * p.speedY) % 100 + 100) % 100;
+        const x = p.baseX + Math.sin(frame / 45 + p.phase) * 2.2;
+        const alpha = p.maxOpacity * (0.55 + 0.45 * Math.sin(frame / 32 + p.phase));
+        return (
+          <div
+            key={p.id}
+            style={{
+              position: "absolute",
+              left: `${x}%`,
+              top: `${y}%`,
+              width: p.size,
+              height: p.size,
+              borderRadius: "50%",
+              backgroundColor: "rgba(251, 211, 141, 0.9)",
+              boxShadow: "0 0 8px rgba(251, 191, 36, 0.45)",
+              opacity: alpha,
+              filter: "blur(0.6px)",
+            }}
+          />
+        );
+      })}
     </AbsoluteFill>
   );
 };
@@ -496,8 +621,9 @@ const KaraokeWordBounce: React.FC<{
   text: string;
   durationInFrames: number;
   wordTimings?: WordTiming[];
+  subtitleLines?: SubtitleLine[];
   sceneStartFrame?: number;
-}> = ({ text, durationInFrames, wordTimings, sceneStartFrame = 0 }) => {
+}> = ({ text, durationInFrames, wordTimings, subtitleLines, sceneStartFrame = 0 }) => {
   const frame = useCurrentFrame();
 
   const words = React.useMemo(() => {
@@ -549,6 +675,19 @@ const KaraokeWordBounce: React.FC<{
   // GIẢI PHÁP 1 (Cỡ chữ lớn 48px): CHIA CỤM CUỐN CHIẾU 1 DÒNG (4–5 TỪ / <=22 KÝ TỰ)
   // Chia câu thoại thành từng cụm ngắn để chữ 48px LUÔN NẰM GỌN 1 DÒNG, không tràn mép ngang
   const chunks = React.useMemo(() => {
+    // Ưu tiên dùng subtitleLines đã ngắt cụm ngữ nghĩa tiếng Việt từ subtitle_enhancer.py
+    if (subtitleLines && subtitleLines.length > 0) {
+      return subtitleLines.map((ln) => ({
+        words: ln.words.map((wt) => ({
+          word: wt.word.replace(/,,+/g, ","),
+          start: Math.max(0, wt.startFrame),
+          end: Math.max(1, wt.endFrame),
+        })),
+        start: Math.max(0, ln.startFrame),
+        end: Math.max(1, ln.endFrame),
+      }));
+    }
+
     if (words.length === 0) return [];
 
     const list: { words: typeof words; start: number; end: number }[] = [];
@@ -591,7 +730,7 @@ const KaraokeWordBounce: React.FC<{
     }
 
     return list;
-  }, [words]);
+  }, [words, subtitleLines]);
 
   // Xác định chunk đang active tại frame hiện tại
   const activeChunk = React.useMemo(() => {
@@ -675,24 +814,92 @@ const KaraokeWordBounce: React.FC<{
   );
 };
 
-// Caption Card Lower-Third theo GIẢI PHÁP 1: Ôm gọn đúng 1 dòng duy nhất, cỡ chữ lớn 48px dễ đọc
-const PacedCaptionCard: React.FC<{ scene: SceneItem }> = ({ scene }) => {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        bottom: 270, // Vùng an toàn chuẩn tránh caption TikTok / Shorts UI
-        left: 24,
-        right: 24,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 20,
-      }}
-    >
-      <div
+// Layout Variant Overlay: Tạo đa dạng thị giác có kiểm soát (editorial_card, contrast_split, minimal_quote)
+const LayoutVariantOverlay: React.FC<{ layoutVariant: LayoutVariant }> = ({
+  layoutVariant,
+}) => {
+  if (layoutVariant === "editorial_card") {
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", zIndex: 8 }}>
+        <div
+          style={{
+            position: "absolute",
+            top: 210,
+            left: 54,
+            right: 54,
+            bottom: 220,
+            borderRadius: 32,
+            border: "1.5px solid rgba(224, 169, 109, 0.35)",
+            boxShadow: "inset 0 0 60px rgba(0, 0, 0, 0.25)",
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (layoutVariant === "contrast_split") {
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", zIndex: 8 }}>
+        <div
+          style={{
+            position: "absolute",
+            top: "49.5%",
+            left: 72,
+            right: 72,
+            height: 2,
+            background:
+              "linear-gradient(90deg, transparent 0%, rgba(224, 169, 109, 0.65) 50%, transparent 100%)",
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (layoutVariant === "minimal_quote") {
+    return (
+      <AbsoluteFill
         style={{
+          pointerEvents: "none",
+          zIndex: 8,
+          backgroundColor: "rgba(3, 7, 18, 0.22)",
+        }}
+      />
+    );
+  }
+  return null;
+};
+
+// Caption Card Lower-Third theo GIẢI PHÁP 1: Ôm gọn đúng 1 dòng duy nhất, cỡ chữ lớn 48px dễ đọc
+const PacedCaptionCard: React.FC<{
+  scene: SceneItem;
+  subtitleStyle?: SubtitleStyle;
+  captionPosition?: CaptionPosition;
+}> = ({ scene, subtitleStyle = "glass_pill", captionPosition = "lower" }) => {
+  const bottomOffset = captionPosition === "center_low" ? 410 : 270;
+
+  const boxStyle: React.CSSProperties =
+    subtitleStyle === "clean_shadow"
+      ? {
+          backgroundColor: "transparent",
+          padding: "12px 24px",
+          display: "inline-flex",
+          justifyContent: "center",
+          alignItems: "center",
+          maxWidth: 1020,
+          textShadow: "0 4px 16px rgba(0, 0, 0, 0.95), 0 2px 6px rgba(0, 0, 0, 0.9)",
+        }
+      : subtitleStyle === "warm_paper"
+      ? {
+          backgroundColor: "rgba(42, 27, 18, 0.88)",
+          borderRadius: 20,
+          padding: "16px 32px",
+          border: "1.5px solid rgba(224, 169, 109, 0.45)",
+          backdropFilter: "blur(16px)",
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.6)",
+          display: "inline-flex",
+          justifyContent: "center",
+          alignItems: "center",
+          maxWidth: 1020,
+        }
+      : {
           backgroundColor: "rgba(10, 15, 30, 0.82)",
           borderRadius: 24,
           padding: "16px 32px",
@@ -704,13 +911,29 @@ const PacedCaptionCard: React.FC<{ scene: SceneItem }> = ({ scene }) => {
           justifyContent: "center",
           alignItems: "center",
           maxWidth: 1020,
-        }}
-      >
+        };
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        bottom: bottomOffset, // Vùng an toàn chuẩn tránh caption TikTok / Shorts UI
+        left: 24,
+        right: 24,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 20,
+      }}
+    >
+      <div style={boxStyle}>
         {/* Lời thoại giọng đọc chạy cuốn chiếu 1 dòng duy nhất */}
         <KaraokeWordBounce
           text={scene.text}
           durationInFrames={scene.durationInFrames}
           wordTimings={scene.words}
+          subtitleLines={scene.subtitleLines}
           sceneStartFrame={scene.startFrame}
         />
       </div>
@@ -750,13 +973,20 @@ const ProgressBar: React.FC<{ totalFrames: number }> = ({ totalFrames }) => {
 // Component Thẻ Kênh CTA "NỬA CHÉN TRÀ" (Hiện ở top 100 frames cuối, không che nhân vật ở giữa)
 const EndChannelCard: React.FC = () => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
 
-  const opacity = interpolate(frame, [0, 15], [0, 1], {
+  const enter = spring({
+    frame,
+    fps,
+    config: { damping: 200, stiffness: 120 },
+  });
+
+  const opacity = interpolate(enter, [0, 1], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
 
-  const translateY = interpolate(frame, [0, 15], [-20, 0], {
+  const translateY = interpolate(enter, [0, 1], [-18, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
