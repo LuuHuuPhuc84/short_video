@@ -51,6 +51,7 @@ export type LayoutVariant =
 
 export type SubtitleStyle = "glass_pill" | "clean_shadow" | "warm_paper" | string;
 export type CaptionPosition = "lower" | "center_low" | string;
+export type HookMode = "direct" | "center_hook" | string;
 
 export interface ZenShortVideoProps {
   id?: string;
@@ -78,6 +79,7 @@ export interface ZenShortVideoProps {
   layoutVariant?: LayoutVariant;
   subtitleStyle?: SubtitleStyle;
   captionPosition?: CaptionPosition;
+  hookMode?: HookMode;
   showHeroHeader?: boolean;
   scenes?: SceneItem[];
 }
@@ -131,8 +133,10 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
   const rawTitleHook =
     props.titleHook || props.scenes?.[0]?.highlight || title.split(",")[0] || "";
   const titleHook = rawTitleHook.trim();
-  // Bỏ hoàn toàn khung tiêu đề thứ 2 (TitleHookHeader) để tránh lặp lại tiêu đề sau khi hết 1s Thumbnail
-  const shouldShowTitleHook = false;
+  const hookMode: HookMode = props.hookMode || "direct";
+  const shouldShowTitleHook =
+    Boolean(titleHook) &&
+    (hookMode === "center_hook" || props.showTitleHook === true);
   const audioFile = props.audioFile || "voiceover_ch2.wav";
   const rawScenes = props.scenes || [];
   let accumulatedFrame = 0;
