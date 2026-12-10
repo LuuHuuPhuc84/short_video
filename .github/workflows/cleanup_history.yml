@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   cleanup:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     name: 🧹 Xóa sạch Workflow History
     runs-on: ubuntu-22.04
     steps:
