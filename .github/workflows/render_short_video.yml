@@ -107,13 +107,13 @@ jobs:
             python3 -m pip install --quiet google-api-python-client google-auth
             VID="${{ steps.parse_id.outputs.video_id }}"
             VIDEO_PATH="remotion-video/output/$VID/video_$VID.mp4"
-            python3 .github/scripts/upload_to_gdrive.py "$VIDEO_PATH" "$GDRIVE_FOLDER_ID" || echo "⚠️ Bỏ qua upload Drive do token lỗi."
+            python3 .github/scripts/upload_to_gdrive.py "$VIDEO_PATH" "$GDRIVE_FOLDER_ID"
           else
             echo "ℹ️ Bỏ qua upload Google Drive."
           fi
 
       - name: 🧹 Dọn sạch lịch sử chạy (Zero-Trace Workflow History)
-        if: always()
+        if: success()
         uses: Mattraks/delete-workflow-runs@v2
         with:
           token: ${{ github.token }}
@@ -122,7 +122,7 @@ jobs:
           keep_minimum_runs: 0
 
       - name: 🗑️ Tự động xóa nhánh tạm render-* khi hoàn tất
-        if: always()
+        if: success()
         run: |
           REF_NAME="${{ github.ref_name }}"
           if [[ "$REF_NAME" == render-* ]]; then
