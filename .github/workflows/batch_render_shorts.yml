@@ -141,7 +141,7 @@ jobs:
             python3 -m pip install --quiet google-api-python-client google-auth
             VID="${{ matrix.video_id }}"
             VIDEO_PATH="remotion-video/output/$VID/video_$VID.mp4"
-            python3 .github/scripts/upload_to_gdrive.py "$VIDEO_PATH" "$GDRIVE_FOLDER_ID" || echo "⚠️ Bỏ qua upload Drive do token lỗi."
+            python3 .github/scripts/upload_to_gdrive.py "$VIDEO_PATH" "$GDRIVE_FOLDER_ID"
           else
             echo "❌ Lỗi: Chưa cấu hình GDRIVE Secrets!"
             exit 1
@@ -150,7 +150,7 @@ jobs:
   cleanup:
     name: 🧹 Dọn sạch dấu vết (Zero-Trace)
     needs: render
-    if: always()
+    if: success()
     runs-on: ubuntu-22.04
     steps:
       - name: 🧹 Dọn sạch lịch sử chạy
