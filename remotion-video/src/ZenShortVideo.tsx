@@ -757,7 +757,6 @@ const LayoutVariantOverlay: React.FC<{ layoutVariant: LayoutVariant }> = ({
             bottom: 220,
             borderRadius: 32,
             border: "1.5px solid rgba(224, 169, 109, 0.35)",
-            boxShadow: "inset 0 0 60px rgba(0, 0, 0, 0.25)",
           }}
         />
       </AbsoluteFill>
