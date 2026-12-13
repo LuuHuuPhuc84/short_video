@@ -47,6 +47,8 @@ export type LayoutVariant =
   | "minimal_quote"
   | "contrast_split"
   | "editorial_card"
+  | "cinema_bars"
+  | "focus_frame"
   | string;
 
 export type SubtitleStyle = "glass_pill" | "clean_shadow" | "warm_paper" | string;
@@ -788,6 +790,52 @@ const LayoutVariantOverlay: React.FC<{ layoutVariant: LayoutVariant }> = ({
           backgroundColor: "rgba(3, 7, 18, 0.22)",
         }}
       />
+    );
+  }
+  if (layoutVariant === "cinema_bars") {
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", zIndex: 8 }}>
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 150,
+            backgroundColor: "rgba(3, 7, 18, 0.92)",
+            borderBottom: "1px solid rgba(224, 169, 109, 0.25)",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: 150,
+            backgroundColor: "rgba(3, 7, 18, 0.92)",
+            borderTop: "1px solid rgba(224, 169, 109, 0.25)",
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (layoutVariant === "focus_frame") {
+    const cornerBase: React.CSSProperties = {
+      position: "absolute",
+      width: 44,
+      height: 44,
+      borderColor: "rgba(224, 169, 109, 0.48)",
+      borderStyle: "solid",
+      borderWidth: 0,
+    };
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", zIndex: 8 }}>
+        <div style={{ ...cornerBase, top: 210, left: 54, borderTopWidth: 2, borderLeftWidth: 2 }} />
+        <div style={{ ...cornerBase, top: 210, right: 54, borderTopWidth: 2, borderRightWidth: 2 }} />
+        <div style={{ ...cornerBase, bottom: 220, left: 54, borderBottomWidth: 2, borderLeftWidth: 2 }} />
+        <div style={{ ...cornerBase, bottom: 220, right: 54, borderBottomWidth: 2, borderRightWidth: 2 }} />
+      </AbsoluteFill>
     );
   }
   return null;
