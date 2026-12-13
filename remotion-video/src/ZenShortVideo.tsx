@@ -126,8 +126,6 @@ export const STYLE_PRESETS: Record<string, StylePresetConfig> = {
 };
 
 export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
-  const book = props.book || "NỬA CHÉN TRÀ";
-  const author = props.author || "Nhìn Sâu Để Sống Nhẹ";
   const title =
     props.title || "TRIẾT LÝ SỐNG & BÀI HỌC CUỘC SỐNG";
   const rawTitleHook =
@@ -217,16 +215,7 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
       {/* 3. Audio (Single Pre-mixed Voiceover + Piano BGM - Tránh crash Temp trên Windows) */}
       <Audio src={staticFile(audioFile)} volume={1.0} />
 
-      {/* 4. Top persistent book & author badge xuyên suốt video (ẩn ở 100 frames cuối để nhường chỗ cho EndChannelCard) */}
-      {durationInFrames > 120 ? (
-        <Sequence from={0} durationInFrames={durationInFrames - 100}>
-          <TopBookBadge book={book} author={author} />
-        </Sequence>
-      ) : (
-        <TopBookBadge book={book} author={author} />
-      )}
-
-      {/* 5. TITLE HOOK HEADER: 2-3s đầu (Frame 0-80) tối ưu làm Hook thị giác & Thumbnail YouTube Shorts */}
+      {/* 4. TITLE HOOK HEADER: Chỉ hiện khi bật tường minh showTitleHook hoặc hookMode=center_hook */}
       {shouldShowTitleHook && (
         <Sequence from={0} durationInFrames={80}>
           <TitleHookHeader titleHook={titleHook} />
@@ -263,65 +252,6 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
 
 // Backward-compatible alias
 export const BookVideoTNH = ZenShortVideo;
-
-// Top Persistent Badge: Hiển thị thanh lịch tên sách và tác giả
-const TopBookBadge: React.FC<{ book: string; author: string }> = ({
-  book,
-  author,
-}) => {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: 130, // Vùng an toàn phía trên màn hình Shorts / TikTok
-        left: 0,
-        right: 0,
-        display: "flex",
-        justifyContent: "center",
-        zIndex: 25,
-        pointerEvents: "none",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          backgroundColor: "rgba(3, 7, 18, 0.78)",
-          border: "1px solid rgba(251, 191, 36, 0.35)",
-          borderRadius: 30,
-          padding: "8px 24px",
-          backdropFilter: "blur(16px)",
-          boxShadow: "0 6px 20px rgba(0, 0, 0, 0.5)",
-        }}
-      >
-        <span style={{ fontSize: 20 }}>📖</span>
-        <span
-          style={{
-            fontSize: 22,
-            fontWeight: 800,
-            letterSpacing: 1.5,
-            color: "#fbbf24",
-            textTransform: "uppercase",
-          }}
-        >
-          {book}
-        </span>
-        <span style={{ color: "rgba(255, 255, 255, 0.4)", fontSize: 20 }}>•</span>
-        <span
-          style={{
-            fontSize: 21,
-            fontWeight: 700,
-            letterSpacing: 0.8,
-            color: "#f8fafc",
-          }}
-        >
-          {author}
-        </span>
-      </div>
-    </div>
-  );
-};
 
 // Component TitleHookHeader: Tối ưu 1–2 giây đầu (Frame 0–55) làm Thumbnail tự động có CTR cao cho Shorts
 const TitleHookHeader: React.FC<{
