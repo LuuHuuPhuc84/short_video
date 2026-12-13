@@ -360,15 +360,9 @@ const TitleHookHeader: React.FC<{
     >
       <div
         style={{
-          backgroundColor: "rgba(10, 15, 30, 0.85)",
-          border: "3px solid #fbbf24",
-          borderRadius: 28,
-          padding: "24px 38px",
-          backdropFilter: "blur(24px)",
-          boxShadow:
-            "0 20px 50px rgba(0, 0, 0, 0.95), 0 0 40px rgba(251, 191, 36, 0.4)",
+          padding: "8px 24px",
           textAlign: "center",
-          maxWidth: 960,
+          maxWidth: 940,
           width: "100%",
         }}
       >
@@ -376,15 +370,14 @@ const TitleHookHeader: React.FC<{
           style={{
             margin: 0,
             fontSize,
-            fontWeight: 900,
+            fontWeight: 800,
             lineHeight: 1.25,
-            letterSpacing: 1.8,
+            letterSpacing: 1.5,
             textTransform: "uppercase",
-            color: "#fbbf24",
+            color: "#fef3c7",
             textShadow:
-              "0 4px 18px rgba(0, 0, 0, 1), 0 0 25px rgba(0, 0, 0, 0.9), 0 0 35px rgba(251, 191, 36, 0.6)",
+              "0 4px 16px rgba(0, 0, 0, 0.95), 0 2px 6px rgba(0, 0, 0, 0.9)",
             display: "inline-block",
-            WebkitTextStroke: "1px rgba(0, 0, 0, 0.8)",
           }}
         >
           {titleHook}
