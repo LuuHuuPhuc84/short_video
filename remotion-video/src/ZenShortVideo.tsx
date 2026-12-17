@@ -765,21 +765,7 @@ const LayoutVariantOverlay: React.FC<{ layoutVariant: LayoutVariant }> = ({
     );
   }
   if (layoutVariant === "contrast_split") {
-    return (
-      <AbsoluteFill style={{ pointerEvents: "none", zIndex: 8 }}>
-        <div
-          style={{
-            position: "absolute",
-            top: "49.5%",
-            left: 72,
-            right: 72,
-            height: 2,
-            background:
-              "linear-gradient(90deg, transparent 0%, rgba(224, 169, 109, 0.65) 50%, transparent 100%)",
-          }}
-        />
-      </AbsoluteFill>
-    );
+    return null;
   }
   if (layoutVariant === "minimal_quote") {
     return (
