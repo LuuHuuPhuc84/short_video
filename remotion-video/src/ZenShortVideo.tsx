@@ -49,6 +49,7 @@ export type LayoutVariant =
   | "editorial_card"
   | "cinema_bars"
   | "focus_frame"
+  | "nostalgic_paper"
   | string;
 
 export type SubtitleStyle = "glass_pill" | "clean_shadow" | "warm_paper" | string;
@@ -821,6 +822,41 @@ const LayoutVariantOverlay: React.FC<{ layoutVariant: LayoutVariant }> = ({
         <div style={{ ...cornerBase, top: 210, right: 54, borderTopWidth: 2, borderRightWidth: 2 }} />
         <div style={{ ...cornerBase, bottom: 220, left: 54, borderBottomWidth: 2, borderLeftWidth: 2 }} />
         <div style={{ ...cornerBase, bottom: 220, right: 54, borderBottomWidth: 2, borderRightWidth: 2 }} />
+      </AbsoluteFill>
+    );
+  }
+  if (layoutVariant === "nostalgic_paper") {
+    return (
+      <AbsoluteFill
+        style={{
+          pointerEvents: "none",
+          zIndex: 8,
+          background:
+            "radial-gradient(circle at 50% 45%, rgba(194, 154, 96, 0.04) 45%, rgba(45, 28, 12, 0.24) 100%)",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: 165,
+            left: 64,
+            right: 64,
+            height: 1.5,
+            background:
+              "linear-gradient(90deg, transparent 0%, rgba(212, 175, 115, 0.55) 20%, rgba(212, 175, 115, 0.55) 80%, transparent 100%)",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            bottom: 185,
+            left: 64,
+            right: 64,
+            height: 1.5,
+            background:
+              "linear-gradient(90deg, transparent 0%, rgba(212, 175, 115, 0.55) 20%, rgba(212, 175, 115, 0.55) 80%, transparent 100%)",
+          }}
+        />
       </AbsoluteFill>
     );
   }
