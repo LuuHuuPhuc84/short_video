@@ -176,7 +176,8 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
       {/* 1. Dynamic B-roll Scenes với hiệu ứng Ken Burns luân phiên & gối đầu chống chớp đen */}
       {scenes.map((scene: SceneItem, index: number) => {
         const nextScene = scenes[index + 1];
-        // Kéo dài background vượt qua khoảng trống và gối đầu (overlap) 15 frame vào scene sau để cross-fade không bị đen
+        const preRoll = index > 0 ? Math.min(4, scene.startFrame) : 0;
+        // Kéo dài background vượt qua khoảng trống và gối đầu (overlap) để cross-fade không bị đen hay đợi tiếng
         const bgDuration = nextScene
           ? Math.max(
               scene.durationInFrames,
@@ -190,12 +191,12 @@ export const ZenShortVideo: React.FC<ZenShortVideoProps> = (props) => {
         return (
           <Sequence
             key={`bg-${scene.scene}`}
-            from={scene.startFrame}
-            durationInFrames={bgDuration}
+            from={scene.startFrame - preRoll}
+            durationInFrames={bgDuration + preRoll}
           >
             <SceneBackground
               imageSrc={scene.image ? staticFile(scene.image) : ""}
-              durationInFrames={bgDuration}
+              durationInFrames={bgDuration + preRoll}
               index={index}
               sceneNumber={scene.scene}
               pacing={scene.pacing}
@@ -349,7 +350,7 @@ const SceneBackground: React.FC<{
     imageSrc.toLowerCase().endsWith(".mp4") ||
     imageSrc.toLowerCase().endsWith(".webm");
 
-  const fadeFrames = pacing === "fast" ? 6 : pacing === "slow" ? 18 : 12;
+  const fadeFrames = pacing === "fast" ? 5 : pacing === "slow" ? 10 : 8;
   const ampMultiplier = pacing === "fast" ? 1.15 : pacing === "slow" ? 0.75 : 1.0;
 
   // Chọn Motion Archetype đa dạng (tránh lặp đều chẵn/lẻ); đoạn slow ưu tiên archetype êm
