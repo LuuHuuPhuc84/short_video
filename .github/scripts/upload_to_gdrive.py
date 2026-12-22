@@ -109,6 +109,68 @@ def upload_json_to_folder(drive_service, json_data, filename, folder_id):
     print(f"📄 Đã tải file mô tả {filename} lên Drive (ID: {result.get('id')})")
     return result
 
+def upload_text_to_folder(drive_service, text_content, filename, folder_id):
+    """Upload file văn bản thuần (UTF-8) vào thư mục trên Drive."""
+    text_bytes = text_content.encode('utf-8')
+    file_metadata = {
+        'name': filename,
+        'parents': [folder_id]
+    }
+    media = MediaIoBaseUpload(io.BytesIO(text_bytes), mimetype='text/plain', resumable=False)
+    result = drive_service.files().create(
+        body=file_metadata,
+        media_body=media,
+        fields='id, webViewLink',
+        supportsAllDrives=True
+    ).execute()
+    print(f"📝 Đã tải file text {filename} lên Drive (ID: {result.get('id')})")
+    return result
+
+
+def build_manual_upload_text(video_id, info_data, video_filename):
+    """Tạo nội dung file text dễ copy-paste để upload tay lên YouTube Studio."""
+    title = info_data.get("title", "")
+    description = info_data.get("description", "")
+    tags_raw = info_data.get("tags", [])
+    if isinstance(tags_raw, list):
+        tags_str = ", ".join(str(t).strip() for t in tags_raw if str(t).strip())
+    else:
+        tags_str = str(tags_raw).strip()
+    schedule = info_data.get("schedule") or info_data.get("schedule_time") or ""
+    thumb_name = info_data.get("thumbnail_file") or f"thumbnail_{video_id}.jpg"
+    title_hook = info_data.get("titleHook", "")
+
+    lines = [
+        f"=== THÔNG TIN UPLOAD TAY: {video_id} ===",
+        "",
+        "[TIÊU ĐỀ / TITLE]",
+        title,
+        "",
+        "[MÔ TẢ / DESCRIPTION]",
+        description,
+        "",
+        "[THẺ TỪ KHÓA / TAGS]",
+        tags_str,
+        "",
+        "[LỊCH HẸN PHÁT SÓNG / SCHEDULE]",
+        schedule or "(Chưa đặt lịch)",
+        "",
+        "[TỆP ĐÍNH KÈM]",
+        f"- Video: {video_filename}",
+        f"- Thumbnail: {thumb_name}",
+    ]
+    if title_hook:
+        lines.append(f"- Chữ Hook Thumbnail: {title_hook}")
+    lines += [
+        "",
+        "[LƯU Ý BẮT BUỘC]",
+        "- Tick: Nội dung bị thay đổi hoặc tổng hợp (Altered or synthetic content) = CÓ",
+        "- Giữ nguyên dòng ghi công bản quyền nhạc (CC BY 4.0) trong phần mô tả.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def upload_video_to_gdrive(file_path, parent_folder_id):
     path = Path(file_path)
     if not path.exists():
@@ -249,6 +311,8 @@ def upload_video_to_gdrive(file_path, parent_folder_id):
             info_data['gdrive_folder_id'] = subfolder_id
             info_data['file_size_mb'] = round(path.stat().st_size / 1024 / 1024, 2)
             upload_json_to_folder(drive_service, info_data, "info.json", subfolder_id)
+            upload_txt = build_manual_upload_text(video_id, info_data, path.name)
+            upload_text_to_folder(drive_service, upload_txt, f"upload_info_{video_id}.txt", subfolder_id)
         else:
             print("⚠️ Không tìm thấy metadata để tạo info.json.")
 
