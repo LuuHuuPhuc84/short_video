@@ -215,9 +215,18 @@ def upload_video_to_gdrive(file_path, parent_folder_id):
             path.parent / f"thumbnail_{video_id}.png",
             Path("output") / video_id / f"thumbnail_{video_id}.jpg",
             Path("output") / video_id / f"thumbnail_{video_id}.png",
+            Path("output") / video_id / "input" / f"thumbnail_{video_id}.jpg",
+            Path("output") / video_id / "input" / f"thumbnail_{video_id}.png",
             Path("remotion-video") / "output" / video_id / f"thumbnail_{video_id}.jpg",
+            Path("remotion-video") / "public" / f"thumbnail_{video_id}.jpg",
         ]
-        for folder_check in [path.parent, Path("output") / video_id, Path("remotion-video") / "output" / video_id]:
+        for folder_check in [
+            path.parent,
+            Path("output") / video_id,
+            Path("output") / video_id / "input",
+            Path("remotion-video") / "output" / video_id,
+            Path("remotion-video") / "public",
+        ]:
             if folder_check.exists():
                 for tf in folder_check.glob("thumbnail*.*"):
                     if tf not in possible_thumb_files:
