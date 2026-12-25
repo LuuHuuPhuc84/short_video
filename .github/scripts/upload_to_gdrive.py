@@ -271,7 +271,7 @@ def upload_video_to_gdrive(file_path, parent_folder_id):
                     except Exception as e:
                         print(f"⚠️ Trích xuất metadata {mf} thất bại: {e}")
 
-        # 4. Tìm và Upload file Thumbnail (cho Long Video & Video có thumbnail)
+        # 4. Tìm và Upload duy nhất file Thumbnail của chính video_id (CẤM glob trong thư mục dùng chung public/)
         possible_thumb_files = [
             path.parent / f"thumbnail_{video_id}.jpg",
             path.parent / f"thumbnail_{video_id}.png",
@@ -280,30 +280,33 @@ def upload_video_to_gdrive(file_path, parent_folder_id):
             Path("output") / video_id / "input" / f"thumbnail_{video_id}.jpg",
             Path("output") / video_id / "input" / f"thumbnail_{video_id}.png",
             Path("remotion-video") / "output" / video_id / f"thumbnail_{video_id}.jpg",
+            Path("remotion-video") / "output" / video_id / f"thumbnail_{video_id}.png",
             Path("remotion-video") / "public" / f"thumbnail_{video_id}.jpg",
+            Path("remotion-video") / "public" / f"thumbnail_{video_id}.png",
         ]
+        # Chỉ glob trong thư mục RIÊNG của video_id (không bao giờ glob trong remotion-video/public/)
         for folder_check in [
             path.parent,
             Path("output") / video_id,
             Path("output") / video_id / "input",
             Path("remotion-video") / "output" / video_id,
-            Path("remotion-video") / "public",
         ]:
             if folder_check.exists():
-                for tf in folder_check.glob("thumbnail*.*"):
+                for tf in folder_check.glob(f"thumbnail*{video_id}*.*"):
                     if tf not in possible_thumb_files:
                         possible_thumb_files.append(tf)
 
-        uploaded_thumbs = []
+        uploaded_thumb_names = set()
         for tf in possible_thumb_files:
-            if tf.exists() and tf not in uploaded_thumbs:
+            if tf.exists() and tf.name not in uploaded_thumb_names:
                 mtype = 'image/png' if tf.suffix.lower() == '.png' else 'image/jpeg'
                 thumb_resp = upload_file_to_folder(drive_service, tf, subfolder_id, mtype)
                 print(f"🖼️ ĐÃ TẢI THUMBNAIL LÊN DRIVE: {tf.name}")
-                uploaded_thumbs.append(tf)
+                uploaded_thumb_names.add(tf.name)
                 if info_data:
                     info_data['thumbnail_file'] = tf.name
                     info_data['thumbnail_gdrive_url'] = thumb_resp.get('webViewLink')
+                break
 
         if info_data:
             info_data['gdrive_video_id'] = video_response.get('id')
