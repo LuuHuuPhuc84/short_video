@@ -105,13 +105,13 @@ jobs:
         working-directory: remotion-video
         run: npm ci
 
-      - name: 🎥 Render Remotion Video (Studio Quality Full HD 1080x1920)
+      - name: 🎥 Render & 🛡️ Post-Render QC (Tự retry 1 lần nếu lỗi)
         working-directory: remotion-video
         run: |
           set +e
           VID="${{ matrix.video_id }}"
           mkdir -p output/$VID
-          
+
           PROPS_FILE="$(pwd)/public/video_data_${VID}.json"
           if [ ! -f "$PROPS_FILE" ]; then
             PROPS_FILE="$(pwd)/public/${VID}.json"
@@ -119,14 +119,32 @@ jobs:
           echo "🔍 PROPS_FILE: $PROPS_FILE"
 
           OUT_FILE="$(pwd)/output/$VID/video_${VID}.mp4"
-          echo "🚀 Đang render video chất lượng Studio (CRF 16, 320k audio): $OUT_FILE"
+          PASSED=0
+          for ATTEMPT in 1 2; do
+            echo "🚀 [Lần $ATTEMPT/2] Render video Studio (CRF 16, 320k audio): $OUT_FILE"
+            rm -f "$OUT_FILE" "output/$VID/contact_sheet_${VID}.jpg" "output/$VID/qc_report_${VID}.json"
 
-          npx remotion render src/index.ts TiktokShort "$OUT_FILE" --props="$PROPS_FILE" --crf=16 --pixel-format=yuv420p --audio-bitrate=320k --concurrency=4 --log=verbose 2>&1 | tee render.log
-          RENDER_EXIT=${PIPESTATUS[0]}
-          if [ $RENDER_EXIT -ne 0 ]; then
-            echo "❌ Remotion render thất bại (Exit code: $RENDER_EXIT). Chi tiết:"
-            cat render.log
-            exit $RENDER_EXIT
+            npx remotion render src/index.ts TiktokShort "$OUT_FILE" --props="$PROPS_FILE" --crf=16 --pixel-format=yuv420p --audio-bitrate=320k --concurrency=4 --log=verbose 2>&1 | tee render.log
+            RENDER_EXIT=${PIPESTATUS[0]}
+            if [ $RENDER_EXIT -ne 0 ]; then
+              echo "⚠️ [Lần $ATTEMPT/2] Remotion render thất bại (Exit code: $RENDER_EXIT)."
+              continue
+            fi
+
+            python3 ../.github/scripts/post_render_qc.py "$OUT_FILE" "$VID"
+            QC_EXIT=$?
+            if [ $QC_EXIT -eq 0 ]; then
+              PASSED=1
+              echo "✅ [Lần $ATTEMPT/2] Render + Post-Render QC đều PASS!"
+              break
+            fi
+            echo "⚠️ [Lần $ATTEMPT/2] Post-Render QC FAIL — chuẩn bị tự render lại..."
+          done
+
+          if [ $PASSED -ne 1 ]; then
+            echo "❌ Thất bại sau 2 lần render/QC — chặn upload Google Drive."
+            cat render.log || true
+            exit 1
           fi
 
       - name: ☁️ Tự động Upload sang Google Drive (Folder riêng + file mô tả)

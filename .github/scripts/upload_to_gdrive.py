@@ -308,6 +308,16 @@ def upload_video_to_gdrive(file_path, parent_folder_id):
                     info_data['thumbnail_gdrive_url'] = thumb_resp.get('webViewLink')
                 break
 
+        # 4b. Upload Contact Sheet & QC Report (nếu có) để duyệt mắt nhanh trên Drive
+        for extra_name, extra_mime in [
+            (f"contact_sheet_{video_id}.jpg", "image/jpeg"),
+            (f"qc_report_{video_id}.json", "application/json"),
+        ]:
+            extra_file = path.parent / extra_name
+            if extra_file.exists():
+                upload_file_to_folder(drive_service, extra_file, subfolder_id, extra_mime)
+                print(f"🛡️ Đã tải báo cáo QC lên Drive: {extra_name}")
+
         if info_data:
             info_data['gdrive_video_id'] = video_response.get('id')
             info_data['gdrive_video_url'] = video_response.get('webViewLink')
